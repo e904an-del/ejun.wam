@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Still Looking Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="sky" aria-hidden="true"></div>
+
+<main class="frame">
+  <div class="tl">
+    <h1 style="font:inherit"><button class="home" type="button">Still Looking Up</button></h1>
+    <p class="caps">Visual Diary 01.03.2022 – Ongoing</p>
+  </div>
+
+  <!-- top right: where. Current location, the poster's five cities, or any city by search. -->
+  <div class="tr place caps">
+    <div id="spots"></div>
+    <input id="q" type="text" placeholder="Search city" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search any city">
+    <div id="results" hidden></div>
+  </div>
+
+  <div class="mid caps">
+    <div class="city" id="city"></div>
+    <div class="clock" id="clock">00:00</div>
+    <div class="day" id="day"></div>
+  </div>
+
+  <!-- bottom left: the most recent capture, opens the archive -->
+  <button class="dock recent caps" id="openArchive" type="button" aria-label="Open archive">
+    <i id="thumb"></i><span><span class="word">Archive</span><span class="count" id="count">232</span></span>
+  </button>
+
+  <!-- bottom centre: the shutter -->
+  <button class="dock cam" id="capture" type="button" aria-label="Capture this sky"><span class="shutter"><i></i></span></button>
+
+  <!-- bottom right: time and cloud -->
+  <div class="dock ctl caps">
+    <label for="time">Time</label>
+    <input id="time" type="range" min="0" max="1439" step="1">
+    <button id="now" type="button" class="caps">Live</button>
+
+    <label for="cloud">Cloud</label>
+    <input id="cloud" type="range" min="0" max="100" step="1" value="0">
+    <span id="cloudVal">–</span>
+
+    <p id="wxNote"></p>
+  </div>
+</main>
+
+<section id="archive" class="caps" aria-label="Sky archive">
+  <button id="closeArchive" type="button" aria-label="Close archive">×</button>
+  <div class="scroll">
+    <div id="grid"></div>
+    <p id="empty">Nothing kept yet.</p>
+  </div>
+</section>
+
+<section id="view" class="caps" aria-label="Captured sky">
+  <div id="vsky"></div>
+  <div class="frame">
+    <span class="tl" id="vIndex"></span>
+    <button class="tr" id="vClose" type="button" aria-label="Close">×</button>
+    <div class="mid">
+      <div class="city" id="vCity"></div>
+      <div class="clock" id="vClock"></div>
+      <div class="day" id="vDay"></div>
+    </div>
+    <!-- every capture in a row, like a camera roll; the one on screen is the larger square -->
+    <div id="vstrip"></div>
+  </div>
+</section>
+
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+/* GT Pressura Mono (Grilli Type). Uses the copy installed on this computer if there is one;
+   otherwise loads the web font files from a fonts/ folder next to this file. Without either, DM Mono is used. */
+@font-face{font-family:"GT Pressura Mono";font-weight:400;font-style:normal;font-display:swap;
+  src:local("GT Pressura Mono"),local("GT Pressura Mono Regular"),local("GTPressuraMono-Regular"),
+      url("fonts/GT-Pressura-Mono-Regular.woff2") format("woff2")}
+@font-face{font-family:"GT Pressura Mono";font-weight:700;font-style:normal;font-display:swap;
+  src:local("GT Pressura Mono Bold"),local("GTPressuraMono-Bold"),
+      url("fonts/GT-Pressura-Mono-Bold.woff2") format("woff2")}
+/* Layout idea: CURRENT SITE frame. Type on the four corners, the clock in the centre, one white square on the right edge. */
+:root{
+  color-scheme: light;
+  --ink:#fff;              /* all type on the sky; script turns it dark over a pale sky */
+  --ink-inv:#222;
+  /* fine monochrome grain, static. Mid-grey ± about 4%, so with the overlay blend below it only
+     nudges brightness per pixel and leaves the average colour of the gradient where it was.
+     Strength = the slope value (.2). Fineness = baseFrequency. */
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='1.35' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/><feComponentTransfer><feFuncR type='linear' slope='.2' intercept='.4'/><feFuncG type='linear' slope='.2' intercept='.4'/><feFuncB type='linear' slope='.2' intercept='.4'/></feComponentTransfer></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --night:#1b2040;         /* fallback behind the gradient */
+  --sheet:#ffffff;         /* archive sheet */
+  --sheet-ink:#1a1a1a;
+  --sheet-dim:#8a8a8a;
+  --mono:"GT Pressura Mono","DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --pad:clamp(16px,2.2vw,30px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--night); color:var(--ink); transition:color .8s ease; overflow:hidden;
+  font:400 clamp(9.5px,.72vw,11px)/1.45 var(--mono); letter-spacing:.04em;
+  -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums;
+}
+button,input{font:inherit;letter-spacing:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-transform:inherit}
+:focus-visible{outline:1px solid currentColor;outline-offset:4px}
+.caps{text-transform:uppercase}
+
+/* ---------- the sky ---------- */
+/* every surface that shows a sky, live or captured, carries the same grain as its top background layer */
+#sky,.still,#thumb,#vsky,.tile i,#vstrip button{background-blend-mode:overlay,normal,normal;background-size:240px 240px,auto,auto}
+#sky{position:fixed;inset:0}
+/* a still frame lifted out of the live sky; sits above the sky, below the type */
+.still{position:fixed;left:0;top:0;width:100%;height:100%;z-index:2;pointer-events:none}
+
+/* ---------- frame ---------- */
+.frame{position:absolute;inset:0;z-index:3;pointer-events:none;transition:color .8s ease}
+.frame > *{position:absolute;pointer-events:auto}
+.tl{left:var(--pad);top:var(--pad)}
+.tr{right:var(--pad);top:var(--pad);text-align:right}
+.bl{left:var(--pad);bottom:max(var(--pad),env(safe-area-inset-bottom));max-width:calc(100% - var(--pad)*2 - 9em)}
+.br{right:var(--pad);bottom:max(var(--pad),env(safe-area-inset-bottom))}
+.mid{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;pointer-events:none}
+.mid .city{font-size:clamp(11px,.95vw,14px);letter-spacing:.06em;white-space:normal;max-width:88vw}
+.mid .clock{font-size:clamp(40px,4.8vw,72px);line-height:1;letter-spacing:-.02em;margin:.04em 0 .1em}
+.mid .day{letter-spacing:.06em}
+
+/* ---------- bottom row, straight on the sky: recent capture left, shutter centre, time and cloud right ---------- */
+:root{--cam:64px; --dock-b:max(var(--pad), calc(env(safe-area-inset-bottom) + 10px))}
+@media (pointer:coarse){ :root{--cam:70px} }
+.dock{bottom:var(--dock-b)}
+.recent{left:var(--pad);height:var(--cam);display:flex;align-items:center;gap:12px;-webkit-tap-highlight-color:transparent}
+#thumb{display:block;flex:none;width:44px;height:44px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 55%,transparent)}
+.cam{left:50%;transform:translateX(-50%);width:var(--cam);height:var(--cam);-webkit-tap-highlight-color:transparent}
+.shutter{
+  width:100%;height:100%;border:3px solid #fff;border-radius:50%;display:grid;place-items:center;
+  filter:drop-shadow(0 1px 7px rgba(20,25,40,.3));          /* keeps the white ring readable over a pale sky */
+}
+.shutter i{display:block;width:calc(100% - 6px);height:calc(100% - 6px);border-radius:50%;background:#fff;transition:transform .12s ease}
+.cam:active .shutter i{transform:scale(.86)}
+
+.ctl{
+  right:var(--pad);width:clamp(250px,21vw,310px);
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 12px;
+}
+.ctl > span,.ctl > button{min-width:3.2em;text-align:right}
+#now.back{text-decoration:underline;text-underline-offset:3px}
+#wxNote{grid-column:1/-1;margin-top:4px;opacity:.75}
+
+/* phone: thumbnail and shutter on the bottom row, time and cloud just above them */
+@media (max-width:760px){
+  .ctl{left:var(--pad);right:var(--pad);width:auto;bottom:calc(var(--dock-b) + var(--cam) + 16px)}
+}
+@media (max-width:480px){
+  .recent .word{display:none}
+  .recent .count{margin-left:0}
+}
+
+input[type=range]{appearance:none;-webkit-appearance:none;height:24px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:currentColor;opacity:.7}
+input[type=range]::-moz-range-track{height:1px;background:currentColor;opacity:.7}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;border-radius:50%;background:currentColor;margin-top:-4px}
+input[type=range]::-moz-range-thumb{width:9px;height:9px;border:0;border-radius:50%;background:currentColor}
+input[type=range]{width:100%}
+input[type=range]:focus-visible{outline:0}                  /* no box around the slider; the dot grows instead */
+input[type=range]:focus-visible::-webkit-slider-thumb{transform:scale(1.5)}
+input[type=range]:focus-visible::-moz-range-thumb{transform:scale(1.5)}
+input[type=range]:disabled{cursor:default}   /* a reading, not a control */
+
+.count{display:inline-block;margin-left:.7em}
+.count.tick{animation:tick .5s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes tick{0%{transform:translateY(-.9em);opacity:0}100%{transform:none;opacity:1}}
+
+/* ---------- archive sheet ---------- */
+#archive{
+  position:fixed;inset:var(--head,96px) 0 0 0;z-index:2;background:var(--sheet);color:var(--sheet-ink);
+  display:flex;flex-direction:column;
+  transform:translateY(100%);visibility:hidden;
+  transition:transform .7s cubic-bezier(.2,.8,.2,1),visibility 0s .7s;
+}
+#archive.open{transform:none;visibility:visible;transition:transform .7s cubic-bezier(.2,.8,.2,1),visibility 0s}
+/* while the archive is up: the clock and the bottom row step aside, the top band stays live and clickable */
+.mid,.dock{transition:opacity .35s ease,visibility 0s}
+.archive-open main .mid,.archive-open main .dock{opacity:0;visibility:hidden;transition:opacity .35s ease,visibility 0s .35s}   /* main only: the large view keeps its own clock */
+.archive-open #sky{cursor:pointer}
+.archive-open #results{background:var(--sheet);color:var(--sheet-ink);padding:8px 10px;margin-right:-10px}
+.home{display:block;text-align:left;text-transform:none;font-size:clamp(12px,1.05vw,15px);letter-spacing:.02em;line-height:1.3}
+.tl p{opacity:.75;margin-top:2px}
+
+/* top right: where */
+.place{display:flex;flex-direction:column;align-items:flex-end;gap:5px;max-width:min(700px,64vw);font-size:clamp(9.5px,.8vw,12px);letter-spacing:.05em}
+#spots{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 15px}
+#spots button{padding:2px 0;opacity:.72}
+#spots button:hover,#spots button.on{opacity:1}
+#spots button.on{text-decoration:underline;text-underline-offset:3px}
+#spots .sep{opacity:.6}
+#q{width:13em;height:24px;text-align:right;background:transparent;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 70%,transparent);border-radius:0;padding:0;outline:0;text-transform:uppercase}
+#q::placeholder{color:currentColor;opacity:.6}
+#q:focus{border-bottom-color:currentColor}
+#results{display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:right}
+#results[hidden]{display:none}
+#results button{padding:3px 0}
+#results button:hover{text-decoration:underline;text-underline-offset:3px}
+#results span{text-transform:none}
+@media (pointer:coarse){ #q{font-size:16px;height:30px} }
+@media (max-width:760px){
+  .place{left:var(--pad);right:var(--pad);top:calc(var(--pad) + 54px);max-width:none;align-items:flex-start;text-align:left}
+  #spots{justify-content:flex-start}
+  #q{text-align:left}
+  #results{align-items:flex-start;text-align:left}
+}
+#closeArchive{position:absolute;right:var(--pad);top:calc(var(--pad)*.55);z-index:1;font-size:clamp(18px,1.5vw,22px);line-height:.8;padding:4px 2px}
+#archive .scroll{flex:1;overflow-y:auto;padding:calc(var(--pad)*.55 + 44px) var(--pad) calc(var(--pad)*2)}   /* room for the × above the first row */
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(104px,12vw,168px),1fr));gap:clamp(20px,2.6vw,38px) clamp(10px,1.2vw,18px)}
+.tile{display:flex;flex-direction:column;gap:7px;text-align:left;min-width:0}
+.tile i{display:block;aspect-ratio:1/1;width:100%;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.tile:hover i{transform:translateY(-4px)}
+.tile span{color:var(--sheet-dim);white-space:pre-line}
+#empty{color:var(--sheet-dim)}
+
+/* ---------- one kept moment ---------- */
+#view{color:var(--ink);position:fixed;inset:0;z-index:20;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
+#view:not(.open){pointer-events:none}                       /* while it fades out it no longer catches clicks */
+#view.open{opacity:1;visibility:visible;transition:opacity .45s ease,visibility 0s}
+#vsky{position:absolute;inset:0;cursor:zoom-out}
+#vClose{font-size:clamp(18px,1.5vw,22px);line-height:.8;padding:4px 2px}
+#vstrip{left:0;right:0;bottom:max(var(--pad),env(safe-area-inset-bottom));display:flex;align-items:center;gap:4px;height:52px;padding:0 var(--pad);overflow-x:auto;scrollbar-width:none}
+#vstrip::-webkit-scrollbar{display:none}
+#vstrip button{flex:none;width:28px;height:28px;opacity:.7;transition:width .25s ease,height .25s ease,opacity .25s ease}
+#vstrip button:first-child{margin-left:auto}                 /* centred when the row fits, scrollable when it doesn't */
+#vstrip button:last-child{margin-right:auto}
+#vstrip button:hover{opacity:1}
+#vstrip button.on{width:44px;height:44px;opacity:1;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 75%,transparent)}
+
+@media (prefers-reduced-motion:reduce){ #archive,#view,.tile i{transition:none} }
