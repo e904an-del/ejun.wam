@@ -22,7 +22,7 @@
   <!-- top right: where. Your own location, the five places from Ejun's diary, or any city by search. -->
   <div class="tr place caps">
     <div id="spots"></div>
-    <input id="q" type="text" placeholder="Search city" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search any city">
+    <div class="else"><button type="button" class="caps" id="hereBtn">Current location</button><input id="q" type="text" placeholder="Search city" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search any city"></div>
     <div id="results" hidden></div>
   </div>
 
@@ -30,6 +30,7 @@
     <div class="city" id="city"></div>
     <div class="clock" id="clock">00:00</div>
     <div class="day" id="day"></div>
+    <div class="from" id="from"></div>
   </div>
 
   <!-- bottom left: the sky I keep (every kept sky, as one), opens the collection -->
@@ -39,7 +40,7 @@
 
   <!-- bottom centre: the shutter -->
   <!-- above the shutter, always there: the poster's three sizes. Like a camera's zoom, it sets how the next sky is kept. -->
-  <div class="dock sizes pick" id="pick" role="group" aria-label="Size of the next sky you keep">
+  <div class="dock sizes pick" id="pick" role="group" aria-label="Significance: size of the next sky you keep" data-label="Significance">
     <button type="button" data-size="0.5" aria-label="Small"><i></i></button>
     <button type="button" data-size="0.75" aria-label="Medium"><i></i></button>
     <button type="button" data-size="1" aria-label="Large"><i></i></button>
@@ -86,14 +87,14 @@
       <div class="origin">
         <div class="otext">
           <h2 class="caps">Origin</h2>
-          <p class="caps dim">Beyond the Margins of Earth · Visual diary · 01.03.2022 – 06.24.2024</p>
-          <p class="say">I keep photographing the sky. I want to hold on to a moment, and then I almost never look at the picture again. The photos pile up, most of them nearly the same.</p>
-          <p class="say">For a poster, I chose 232 of them and turned each into a square of color: where I was, who I was with, what I felt. The bigger the square, the more that moment stayed with me.</p>
-          <p class="legend caps dim" aria-hidden="true"><i style="--s:1"></i>×1 <i style="--s:.75"></i>×0.75 <i style="--s:.5"></i>×0.5</p>
-          <p class="say">Seoul, Tokyo, Los Angeles, San Francisco and Arizona are the five places I remember most clearly. They are the only places here that are mine.</p>
+          <p class="caps dim">Beyond the Margins of Earth · 01.03.2022 – 06.24.2024</p>
           <p class="caps" id="fivePlaces"></p>
-          <p class="say">Every color on this site comes from those photographs. The hour and the weather where you are only decide which of my colors you see, and how hazy they are. It is not what your sky looks like. It is your sky in my colors.</p>
-          <p class="say">The site hands the habit to you. Keep a sky, then another. See what yours add up to.</p>
+          <p class="say">This project is all about the sky. Though it is always the same sky, capturing these moments in different places makes each photo unique. The sky is a constant presence, no matter where I am in the world. By photographing the sky, I created a visual diary that helps me remember specific moments.</p>
+          <p class="say">I have thousands of sky photos, each tied to my emotions and the locations where they were taken. From this collection, I selected 232 shots and categorized them into three sub-sections: place, people, and feeling. Each is represented by squares, with colors reflecting where I was, who I was with, and the emotions I experienced. Empty squares represent times of faded memory, while gradients show complex emotions.</p>
+          <p class="say">The three sizes of the square indicate the moment's significance.</p>
+          <p class="legend caps dim" aria-hidden="true"><i style="--s:1"></i>×1 <i style="--s:.75"></i>×0.75 <i style="--s:.5"></i>×0.5</p>
+          <p class="say">Based on the photos I took of the sky, I adjusted the colors to reflect what I see. I created a color palette based on the sky as I remember it, because the colors I see in my memory differ from those captured in the photos.</p>
+          <p class="say">This website continues with that palette. The five places above are the ones in my diary. Anywhere else is a new sky, shown in the colors of mine. The skies you keep, and the size you give them, are yours.</p>
           <p class="acts caps"><a href="https://ejunan.com" target="_blank" rel="noopener">See the original project</a></p>
         </div>
         <div class="ovisual">

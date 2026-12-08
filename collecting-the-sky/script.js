@@ -165,6 +165,7 @@ function setPlace(p){
   place = p; if (!p.tz) p.tz = browserTz;
   offMs = tzOffsetMs(p.tz); zone = p.zone || tzAbbr(p.tz); solar();
   $('city').textContent = title(p); lastStamp = '';
+  $('from').textContent = FEATURED.includes(p) ? 'From my diary' : 'A new place, in the colors of my sky';   // whose memory this place is
   wx = {state:'loading', at:'', rise:'', set:'', mm:0}; wxPlace = null; wxFails = 0;
   loadSky(); markLoc(); markAtm();
 }
@@ -269,10 +270,10 @@ let hits = [], qSeq = 0, qTimer, listMsg = '';
 function markLoc(){
   const box = $('spots'); box.textContent = '';
   const add = (text, fn, on) => { const b = el('button', {type:'button', className:'caps' + (on ? ' on' : '')}, text); b.addEventListener('click', fn); box.appendChild(b); };
-  add(geo === 'asking' ? 'Locating…' : 'Current location', () => locate(true), !!here && place === here);
-  box.appendChild(el('span', {className:'sep'}, '/'));
   FEATURED.forEach(c => add(c.name, () => pick(c), place === c));
+  const hb = $('hereBtn'); hb.textContent = geo === 'asking' ? 'Locating…' : 'Current location'; hb.classList.toggle('on', !!here && place === here);
 }
+$('hereBtn').addEventListener('click', () => locate(true));
 function say(text){ listMsg = text || ''; renderList(); }
 function renderList(){               // search results, or a short message, under the field
   listEl.textContent = '';
@@ -418,58 +419,66 @@ function blend(list){
 }
 
 /* ================= 7. Keeping a sky ================= */
-function capture(size){
-  if (!cur) return;
+function capture(){
+  if (!cur || pending) return;
   const s = stampNow();
   // 1. freeze: copy the values of this exact frame. Nothing here points back at the live sky.
   const it = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
     stops: cur.stops.slice(), gray: cur.gray.slice(), veil: cur.veil, cloud: cur.cloud, rain: cur.rain,
-    size: SIZES.includes(size) ? size : .75,
+    size: .75,
     place: place.name, country: place.country || '', weather: wx.state, date: `${s.day} ${s.year}`, time: s.time, zone: s.zone, manual: s.manual, at: Date.now()
   };
-  items.unshift(it);
-  store.set('sky-archive-v1', items);
-  // 2. the shutter gives a little, then the still leaves the live sky and joins the sky I keep
   $('capture').querySelector('i').animate([{transform:'scale(1)'},{transform:'scale(.84)'},{transform:'scale(1)'}], {duration:240, easing:'ease-out'});
-  lift(it);
-}
-
-/* Size is a setting, not a question: the poster's three squares sit above the shutter the whole time, like a camera's zoom.
-   Whichever is filled is how the next sky is kept. No timer, nothing to answer. It can still be changed later on the kept sky. */
-const cam = $('capture'), pickEl = $('pick');
-let shotSize = SIZES.includes(store.get('sky-size', .75)) ? store.get('sky-size', .75) : .75;
-function markPick(){ pickEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.size === shotSize)); }
-pickEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { shotSize = +b.dataset.size; store.set('sky-size', shotSize); markPick(); }));
-markPick();
-cam.addEventListener('click', () => capture(shotSize));
-
-/* the still frame: lifted out of the live sky, then carried into the square of the sky I keep */
-function lift(it){
-  const arrive = () => { renderCount(true); if (tab === 'kept') renderKept(); };
-  const W = innerWidth, H = innerHeight;
-  const a = $('thumb').getBoundingClientRect();
-  const end = {left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px'};
+  // 2. the frame separates from the live sky and waits. Nothing is kept until a size is chosen; no timer.
   const el = document.createElement('div');
-  el.className = 'still';
+  el.className = 'still held';
   el.style.background = skyCSS(it);
   document.body.appendChild(el);
+  const r = rects();
+  Object.assign(el.style, r.apart, {boxShadow: EDGE});
+  if (!calm.matches) el.animate([{...r.full, boxShadow:'0 0 0 1px rgba(255,255,255,0)'}, {...r.apart, boxShadow:EDGE}], {duration:420, easing:'cubic-bezier(.2,.7,.2,1)'});
+  el.addEventListener('click', letGo);            // touching the frame anywhere else lets it go
+  pending = {it, el};
+  document.body.classList.add('asking');
+}
+/* 3. the poster's three squares: how much this moment matters decides how much room it gets */
+const cam = $('capture'), pickEl = $('pick');
+let pending = null;
+const EDGE = '0 0 0 1px rgba(255,255,255,.9), 0 18px 60px rgba(0,0,0,.2)';
+function rects(){
+  const W = innerWidth, H = innerHeight, m = Math.min(W, H)*.06;
+  return {full: {left:'0px', top:'0px', width:W+'px', height:H+'px'}, apart: {left:m+'px', top:m+'px', width:(W-2*m)+'px', height:(H-2*m)+'px'}};
+}
+function keep(size){
+  if (!pending) return;
+  const {it, el} = pending; pending = null;
+  it.size = SIZES.includes(size) ? size : .75;
+  items.unshift(it); store.set('sky-archive-v1', items);
+  document.body.classList.remove('asking');
+  lift(it, el);
+}
+function letGo(){
+  if (!pending) return;
+  const {el} = pending; pending = null;
+  document.body.classList.remove('asking');
+  el.animate([{opacity:1},{opacity:0}], {duration:300, fill:'forwards'}).onfinish = () => el.remove();
+}
+pickEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => keep(+b.dataset.size)));
+cam.addEventListener('click', capture);
+addEventListener('keydown', e => { if (e.key === 'Escape' && pending) letGo(); });
 
+/* the still frame: lifted out of the live sky, then carried into the square of the sky I keep */
+function lift(it, el){
+  const arrive = () => { renderCount(true); if (tab === 'kept') renderKept(); };
+  const a = $('thumb').getBoundingClientRect();
+  const end = {left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px'};
+  el.classList.remove('held');
   if (calm.matches){
-    Object.assign(el.style, end);
-    el.animate([{opacity:0},{opacity:1,offset:.3},{opacity:1,offset:.7},{opacity:0}], {duration:900}).onfinish = () => { el.remove(); arrive(); };
+    el.animate([{opacity:1},{opacity:0}], {duration:500, fill:'forwards'}).onfinish = () => { el.remove(); arrive(); };
     return;
   }
-  const m = Math.min(W, H)*.06;
-  const full = {left:'0px', top:'0px', width:W+'px', height:H+'px'};
-  const apart = {left:m+'px', top:m+'px', width:(W-2*m)+'px', height:(H-2*m)+'px'};
-  const edge = '0 0 0 1px rgba(255,255,255,.9), 0 18px 60px rgba(0,0,0,.2)';
-  el.animate([
-    {...full,  boxShadow:'0 0 0 1px rgba(255,255,255,0), 0 18px 60px rgba(0,0,0,0)', opacity:1, easing:'cubic-bezier(.2,.7,.2,1)'},
-    {...apart, boxShadow:edge, opacity:1, offset:.28},                                   // separates from the live sky
-    {...apart, boxShadow:edge, opacity:1, offset:.46, easing:'cubic-bezier(.7,0,.2,1)'}, // held still
-    {...end,   boxShadow:edge, opacity:1}                                                // shrinks into the sky I keep
-  ], {duration:1500, fill:'both'}).onfinish = () => { el.remove(); arrive(); };
+  el.animate([{...rects().apart, boxShadow:EDGE}, {...end, boxShadow:EDGE}], {duration:800, easing:'cubic-bezier(.7,0,.2,1)', fill:'both'}).onfinish = () => { el.remove(); arrive(); };
 }
 
 /* ================= 8. The sheet: Kept / Shared / Origin ================= */
@@ -728,11 +737,7 @@ $('saveSky').addEventListener('click', () => imageOf(mineKind));
 
 /* ================= 11. Origin ================= */
 $('paletteStrip').style.background = `var(--grain),linear-gradient(transparent,transparent),linear-gradient(to bottom,${PALETTE.join(',')})`;
-FEATURED.forEach(c => {
-  const b = el('button', {type:'button', className:'caps'}, c.name);
-  b.addEventListener('click', () => { pick(c); closeArchive(); });        // go and look at that place's sky right now
-  $('fivePlaces').appendChild(b);
-});
+$('fivePlaces').textContent = FEATURED.map(c => c.name).join('  |  ');       // as on the poster: named, not a menu
 document.querySelectorAll('.oimg img').forEach(img => {                   // optional images: a missing file leaves no gap
   const drop = () => img.closest('figure').remove();
   img.addEventListener('error', drop);
