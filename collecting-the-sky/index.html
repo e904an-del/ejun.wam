@@ -16,10 +16,10 @@
 <main class="frame">
   <div class="tl">
     <h1 style="font:inherit"><button class="home" type="button">Still Looking Up</button></h1>
-    <p class="caps">Visual Diary 01.03.2022 – Ongoing</p>
+    <button type="button" class="olink caps" id="openOrigin">Origin</button>
   </div>
 
-  <!-- top right: where. Current location, the poster's five cities, or any city by search. -->
+  <!-- top right: where. Your own location, the five places from Ejun's diary, or any city by search. -->
   <div class="tr place caps">
     <div id="spots"></div>
     <input id="q" type="text" placeholder="Search city" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search any city">
@@ -32,13 +32,19 @@
     <div class="day" id="day"></div>
   </div>
 
-  <!-- bottom left: the most recent capture, opens the archive -->
-  <button class="dock recent caps" id="openArchive" type="button" aria-label="Open archive">
-    <i id="thumb"></i><span><span class="word">Archive</span><span class="count" id="count">232</span></span>
+  <!-- bottom left: the sky I keep (every kept sky, as one), opens the collection -->
+  <button class="dock recent caps" id="openArchive" type="button" aria-label="Open the sky I keep">
+    <i id="thumb"></i><span><span class="word">The sky I keep</span><span class="count" id="count">0</span></span>
   </button>
 
   <!-- bottom centre: the shutter -->
-  <button class="dock cam" id="capture" type="button" aria-label="Capture this sky"><span class="shutter"><i></i></span></button>
+  <!-- above the shutter, always there: the poster's three sizes. Like a camera's zoom, it sets how the next sky is kept. -->
+  <div class="dock sizes pick" id="pick" role="group" aria-label="Size of the next sky you keep">
+    <button type="button" data-size="0.5" aria-label="Small"><i></i></button>
+    <button type="button" data-size="0.75" aria-label="Medium"><i></i></button>
+    <button type="button" data-size="1" aria-label="Large"><i></i></button>
+  </div>
+  <button class="dock cam" id="capture" type="button" aria-label="Keep this sky"><span class="shutter"><i></i></span></button>
 
   <!-- bottom right: time and cloud -->
   <div class="dock ctl caps">
@@ -54,15 +60,57 @@
   </div>
 </main>
 
-<section id="archive" class="caps" aria-label="Sky archive">
-  <button id="closeArchive" type="button" aria-label="Close archive">×</button>
+<!-- the sheet: the album (mine, and everyone's if the shared sky is connected) or Origin. It covers the whole screen; × closes it. -->
+<section id="archive" aria-label="Collection">
+  <button id="closeArchive" type="button" aria-label="Back to the sky right now">×</button>
   <div class="scroll">
-    <div id="grid"></div>
-    <p id="empty">Nothing kept yet.</p>
+
+    <!-- THE SKY I KEEP -->
+    <div class="pane" id="paneKept">
+      <!-- an album. One line on top: press it to see every kept sky as one. -->
+      <p class="albumhead caps"><button id="showMine" class="head" type="button">The sky I keep</button><span class="dim" id="keptFacts"></span><button id="toShared" class="other" type="button" hidden>The sky we share</button></p>
+      <div class="field" id="grid"></div>
+      <p class="caps dim" id="empty">Nothing kept yet</p>
+    </div>
+
+    <!-- THE SKY WE SHARE -->
+    <div class="pane" id="paneShared" hidden>
+      <p class="albumhead caps"><button id="showOurs" class="head" type="button">The sky we share</button><span class="dim" id="sharedFacts"></span><button id="toKept" class="other" type="button">The sky I keep</button></p>
+      <p class="line caps dim" id="sharedLine"></p>
+      <div class="field" id="sharedGrid"></div>
+      <p class="caps dim" id="sharedEmpty" hidden></p>
+    </div>
+
+    <!-- ORIGIN -->
+    <div class="pane" id="paneOrigin" hidden>
+      <div class="origin">
+        <div class="otext">
+          <h2 class="caps">Origin</h2>
+          <p class="caps dim">Beyond the Margins of Earth · Visual diary · 01.03.2022 – 06.24.2024</p>
+          <p class="say">I keep photographing the sky. I want to hold on to a moment, and then I almost never look at the picture again. The photos pile up, most of them nearly the same.</p>
+          <p class="say">For a poster, I chose 232 of them and turned each into a square of color: where I was, who I was with, what I felt. The bigger the square, the more that moment stayed with me.</p>
+          <p class="legend caps dim" aria-hidden="true"><i style="--s:1"></i>×1 <i style="--s:.75"></i>×0.75 <i style="--s:.5"></i>×0.5</p>
+          <p class="say">Seoul, Tokyo, Los Angeles, San Francisco and Arizona are the five places I remember most clearly. They are the only places here that are mine.</p>
+          <p class="caps" id="fivePlaces"></p>
+          <p class="say">Every color on this site comes from those photographs. The hour and the weather where you are only decide which of my colors you see, and how hazy they are. It is not what your sky looks like. It is your sky in my colors.</p>
+          <p class="say">The site hands the habit to you. Keep a sky, then another. See what yours add up to.</p>
+          <p class="acts caps"><a href="https://ejunan.com" target="_blank" rel="noopener">See the original project</a></p>
+        </div>
+        <div class="ovisual">
+          <figure><div id="paletteStrip"></div><figcaption class="caps dim">My sky colors, as one 24-hour loop</figcaption></figure>
+          <!-- optional images: put files with these names in an "origin" folder next to index.html and they appear here -->
+          <figure class="oimg"><img src="origin/poster.jpg" alt="Beyond the Margins of Earth, poster"><figcaption class="caps dim">The poster</figcaption></figure>
+          <figure class="oimg"><img src="origin/photos.jpg" alt="Sky photographs the colors were taken from"><figcaption class="caps dim">The photographs</figcaption></figure>
+          <figure class="oimg"><img src="origin/process.jpg" alt="How colors were taken from the photographs"><figcaption class="caps dim">From photograph to color</figcaption></figure>
+        </div>
+      </div>
+    </div>
+
   </div>
 </section>
 
-<section id="view" class="caps" aria-label="Captured sky">
+<!-- one kept sky, large -->
+<section id="view" class="caps" aria-label="A kept sky">
   <div id="vsky"></div>
   <div class="frame">
     <span class="tl" id="vIndex"></span>
@@ -72,9 +120,30 @@
       <div class="clock" id="vClock"></div>
       <div class="day" id="vDay"></div>
     </div>
-    <!-- every capture in a row, like a camera roll; the one on screen is the larger square -->
+    <div class="vtools">
+      <button id="vShare" type="button" hidden>Add to the sky we share</button>
+      <span id="vShareNote" hidden></span>
+    </div>
+    <!-- every kept sky in a row, like a camera roll; the one on screen is the larger square -->
     <div id="vstrip"></div>
   </div>
+</section>
+
+<!-- the sky I keep, large: every kept sky as one -->
+<section id="mine" class="caps" aria-label="Every sky as one">
+  <div id="mineSky"></div>
+  <div class="frame">
+    <span class="tl" id="mineFacts"></span>
+    <button class="tr" id="mineClose" type="button" aria-label="Close">×</button>
+    <p class="bl acts"><button id="saveSky" type="button">Save</button></p>
+  </div>
+</section>
+
+<!-- a saved image, shown so it can also be kept by hand -->
+<section id="shot" aria-label="Saved image" hidden>
+  <button id="shotClose" type="button" aria-label="Close">×</button>
+  <img id="shotImg" alt="">
+  <p class="caps dim" id="shotNote"></p>
 </section>
 
 <script src="script.js"></script>
