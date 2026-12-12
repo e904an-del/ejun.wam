@@ -185,7 +185,7 @@ function setPlace(p){
      timezone=auto           answer in the place's own time zone  → the local clock (IANA name, DST-aware)
      forecast_days=1
    The response is JSON. Nothing below invents a value: if the request fails the page says so. */
-const WX_URL = p => `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=cloud_cover,precipitation,snowfall,weather_code&hourly=cloud_cover,precipitation&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
+const WX_URL = p => `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=cloud_cover,precipitation,snowfall,weather_code&hourly=cloud_cover,precipitation,snowfall,weather_code&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
 const hourOf = iso => { const m = /T(\d\d):(\d\d)/.exec(iso || ''); return m ? +m[1] + m[2]/60 : NaN; };
 let wxPlace = null, wxTimer;
 let wxFails = 0, wxLogged = false, wxLastTry = 0, wxWhy = '';
@@ -217,9 +217,14 @@ async function loadSky(){
     const H = data.hourly, hours = H && Array.isArray(H.time) && Array.isArray(H.cloud_cover)
       ? H.time.map((t, i) => ({h: Math.floor(hourOf(t)), cloud: H.cloud_cover[i], mm: +(H.precipitation || [])[i] || 0})).filter(x => typeof x.cloud === 'number' && x.h >= 0) : [];
     // snowing right now? snowfall is cm in the last 15 minutes; the WMO weather code says how heavy (71/73/75 snow, 77 grains, 85/86 showers)
+    // Two readings from the same response count: "current" (the last 15 minutes) and the row for this hour. Light snow
+    // often shows in the hourly row while the 15-minute value is still 0. Both are Open-Meteo's; neither is invented.
+    const SNOW = {71:.3, 73:.6, 75:1, 77:.3, 85:.5, 86:1};
     const cm = +data.current.snowfall || 0, code = +data.current.weather_code;
-    const byCode = {71:.3, 73:.6, 75:1, 77:.3, 85:.5, 86:1}[code] || 0;
-    liveSnow = Math.max(byCode, cm > 0 ? Math.min(1, .3 + cm/.5) : 0);
+    const nowH = Math.floor(hourOf(data.current.time)), hi = H && Array.isArray(H.time) ? H.time.findIndex(t => Math.floor(hourOf(t)) === nowH) : -1;
+    const hcm = hi >= 0 ? +(H.snowfall || [])[hi] || 0 : 0, hcode = hi >= 0 ? +(H.weather_code || [])[hi] : NaN;
+    liveSnow = Math.max(SNOW[code] || 0, SNOW[hcode] || 0, cm > 0 ? Math.min(1, .3 + cm/.5) : 0, hcm > 0 ? Math.min(1, .3 + hcm/2) : 0);
+    wxRaw = `snowfall ${cm} cm / 15 min, ${hcm} cm this hour · weather code ${code}${Number.isFinite(hcode) && hcode !== code ? ' (hour ' + hcode + ')' : ''}`;
     liveCloud = cloud/100; liveRain = Math.min(1, mm/1.5); wxPlace = p; lastStamp = '';
     wx = {state:'live', hours, mm, at:(data.current.time || '').slice(11,16), rise:(data.daily.sunrise[0] || '').slice(11,16), set:(data.daily.sunset[0] || '').slice(11,16)};
     if (wxLogged) console.info('Open-Meteo is reachable again.');
@@ -265,7 +270,7 @@ $('now').addEventListener('click', goLive);
 
 /* ---- cloud cover: never set by hand. Live = the current reading. A chosen hour = that hour of today from the
         same Open-Meteo response (an earlier hour, or the forecast). No reading for it = no veil, and the page says so. ---- */
-let liveCloud = 0, liveRain = 0, liveSnow = 0, atm = {known:false, pct:0, when:''};
+let liveCloud = 0, liveRain = 0, liveSnow = 0, wxRaw = '', atm = {known:false, pct:0, when:''};
 function applyAtm(){
   if (wx.state === 'loading'){ atm = {known:false, pct:0, when:''}; }
   else if (wx.state === 'none'){ cloudTarget = 0; rainTarget = 0; atm = {known:false, pct:0, when:''}; }
@@ -283,7 +288,7 @@ function markAtm(){
   const sun = wx.rise ? `Sun ${wx.rise}–${wx.set}` : '';
   const what = atm.known ? `Cloud cover ${atm.pct}%${atm.when ? ' at ' + atm.when : ' now'}` : atm.when ? `Cloud cover: ${atm.when}` : 'Cloud cover unknown';
   const detail =
-    wx.state === 'live'    ? [title(place), what, sun, liveSnow > 0 ? 'Snowing' : wx.mm > 0 ? `Rain ${wx.mm} mm` : '', `Open-Meteo, read ${wx.at} ${zone}`].filter(Boolean).join(' · ') :
+    wx.state === 'live'    ? [title(place), what, sun, liveSnow > 0 ? 'Snowing' : wx.mm > 0 ? `Rain ${wx.mm} mm` : '', `Open-Meteo, read ${wx.at} ${zone}`, wxRaw].filter(Boolean).join(' · ') :
     wx.state === 'stale'   ? [title(place), `Last read ${wx.at}, not current`].join(' · ') :
     wx.state === 'loading' ? 'Reading weather…' :
                              [title(place), 'Weather unavailable' + (wxWhy ? ` (${wxWhy})` : '')].join(' · ');
