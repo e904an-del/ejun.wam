@@ -21,6 +21,8 @@
   --sheet-dim:#8a8a8a;
   --mono:"GT Pressura Mono","DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --pad:clamp(16px,2.2vw,30px);
+  --u:clamp(72px,7.3vw,105px);   /* the poster's square: ×1 = 105. Every sky square on the site is this unit × 1, 0.75 or 0.5 */
+  --act-fg:var(--ink); --act-bg:var(--ink-inv);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -58,11 +60,9 @@ button{background:none;border:0;cursor:pointer;text-transform:inherit}
 @media (pointer:coarse){ :root{--cam:70px} }
 .dock{bottom:var(--dock-b)}
 .recent{left:var(--pad);height:var(--cam);display:flex;align-items:center;gap:12px;-webkit-tap-highlight-color:transparent}
-#thumb{display:block;flex:none;width:44px;height:44px;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 55%,transparent)}
+#thumb{display:block;flex:none;width:calc(var(--u)*.5);height:calc(var(--u)*.5);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 55%,transparent)}
 .cam{left:50%;transform:translateX(-50%);width:var(--cam);height:var(--cam);-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-/* above the shutter: the three sizes, always there, like a camera's zoom */
-.pick{left:50%;transform:translateX(-50%);bottom:calc(var(--dock-b) + var(--cam) + 10px);white-space:nowrap}
-.pick button{padding:8px 6px}
+
 .cam:focus-visible{outline:0}                               /* no box around the shutter after a click */
 .cam:focus-visible .shutter{outline:1px solid #fff;outline-offset:4px}.shutter{
   width:100%;height:100%;border:3px solid #fff;border-radius:50%;display:grid;place-items:center;
@@ -73,19 +73,31 @@ button{background:none;border:0;cursor:pointer;text-transform:inherit}
 
 .ctl{
   right:var(--pad);width:clamp(250px,21vw,310px);
-  display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 12px;
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;
 }
-.ctl > span,.ctl > button{min-width:3.2em;text-align:right}
-#now.back{text-decoration:underline;text-underline-offset:3px}
-#wxNote{grid-column:1/-1;margin-top:4px;opacity:.75}
+.ctl{gap:2px 14px}
+/* Live is an action; cloud cover is a reading, so it is set as a line of text, not a control */
+.live{display:inline-flex;align-items:center;gap:6px}
+.live i{display:block;width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1px currentColor}
+.live.on i{background:currentColor}
+.live:not(.on){opacity:.7}
+#cloudLine{grid-column:1/-1;display:flex;align-items:center;gap:7px;margin-top:7px}
+#cloudLine svg{flex:none;margin-right:1px}
+#cloudWhen{opacity:.75}
+#wxNote{grid-column:1/-1;margin-top:2px;opacity:.75}
+#wxNote:empty{display:none}
+.say.small{font-size:clamp(10.5px,.82vw,12px)}
+.say a{color:inherit;text-underline-offset:3px}
+#wxDetail{margin-top:10px}
+#wxDetail:empty{display:none}
 
 /* phone: thumbnail and shutter on the bottom row, time and cloud just above them */
 @media (max-width:760px){
   .ctl{left:var(--pad);right:var(--pad);width:auto;bottom:calc(var(--dock-b) + var(--cam) + 44px)}
 }
 @media (max-width:480px){
-  .recent .word{display:none}
-  .recent .count{margin-left:0}
+  .recent .word{font-size:0}                 /* phone: the square and its number only */
+  .recent .count{font-size:clamp(9.5px,.72vw,11px)}
 }
 
 input[type=range]{appearance:none;-webkit-appearance:none;height:24px;background:transparent;cursor:pointer}
@@ -97,9 +109,8 @@ input[type=range]{width:100%}
 input[type=range]:focus-visible{outline:0}                  /* no box around the slider; the dot grows instead */
 input[type=range]:focus-visible::-webkit-slider-thumb{transform:scale(1.5)}
 input[type=range]:focus-visible::-moz-range-thumb{transform:scale(1.5)}
-input[type=range]:disabled{cursor:default}   /* a reading, not a control */
 
-.count{display:inline-block;margin-left:.7em}
+.count{display:inline-block}
 .count.tick{animation:tick .5s cubic-bezier(.2,.9,.3,1.4)}
 @keyframes tick{0%{transform:translateY(-.9em);opacity:0}100%{transform:none;opacity:1}}
 
@@ -156,7 +167,7 @@ input[type=range]:disabled{cursor:default}   /* a reading, not a control */
 .acts button:disabled{opacity:.35;text-decoration:none;cursor:default}
 /* the poster's legend: three squares, three sizes */
 .legend{display:flex;align-items:flex-end;gap:6px;margin-top:16px}
-.legend i{display:inline-block;width:calc(20px*var(--s));height:calc(20px*var(--s));box-shadow:inset 0 0 0 1px currentColor;margin-left:10px}
+.legend i{display:inline-block;width:calc(var(--u)*var(--s));height:calc(var(--u)*var(--s));box-shadow:inset 0 0 0 1px currentColor;margin-left:10px}
 .legend i:first-child{margin-left:0}
 
 /* one sky made of many, beside the words about it */
@@ -164,17 +175,17 @@ input[type=range]:disabled{cursor:default}   /* a reading, not a control */
 .mysky{aspect-ratio:4/5;width:100%;box-shadow:inset 0 0 0 1px #e4e4e4}
 .mysky.has{box-shadow:none}
 .albumhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:clamp(18px,2.4vw,32px);padding-right:calc(var(--pad) + 26px)}   /* clear of the × */
-.albumhead .head{font-size:clamp(12px,1.05vw,15px);letter-spacing:.06em;text-decoration:underline;text-underline-offset:4px;padding:2px 0}
-.albumhead .head:disabled{text-decoration:none;cursor:default}
+.albumhead{align-items:center}
+.albumhead .head{font-size:clamp(12px,1.05vw,15px);letter-spacing:.06em}   /* a title: it names the collection and does nothing */
+.albumhead .act{margin-left:6px}
 .albumhead .other{margin-left:auto;padding:2px 0;color:var(--sheet-dim)}
 .albumhead .other:hover{color:inherit}
 .albumhead [hidden]{display:none}
 .line{min-height:1.45em;margin-bottom:12px}
 /* the kept skies themselves: squares in three sizes, in the order they were kept, as on the poster */
-.field{--u:clamp(64px,8.4vw,128px);display:flex;flex-wrap:wrap;align-items:flex-end;gap:clamp(8px,1vw,14px)}
+.field{display:flex;flex-wrap:wrap;align-items:flex-end;gap:clamp(8px,1vw,14px)}
 .sq{flex:none;width:calc(var(--u)*var(--s,.75));height:calc(var(--u)*var(--s,.75));transition:transform .35s cubic-bezier(.2,.8,.2,1),width .35s ease,height .35s ease}
 button.sq:hover,button.sq:focus-visible{transform:translateY(-3px)}
-div.sq{cursor:default}
 @media (max-width:700px){
   .lead{grid-template-columns:1fr;align-items:start}
   .mysky{aspect-ratio:16/9}
@@ -183,7 +194,6 @@ div.sq{cursor:default}
 /* origin */
 .origin{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,80px);align-items:start}
 .otext .say:first-of-type{margin-top:18px}
-#fivePlaces{margin-top:6px;white-space:pre-wrap;color:var(--sheet-dim)}
 .ovisual{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:clamp(14px,2vw,26px);align-items:start}
 .ovisual figure{margin:0}
 .ovisual figcaption{margin-top:7px}
@@ -197,8 +207,7 @@ div.sq{cursor:default}
 #view.open{opacity:1;visibility:visible;transition:opacity .45s ease,visibility 0s}
 #vsky{position:absolute;inset:0;cursor:zoom-out}
 #vClose{font-size:clamp(18px,1.5vw,22px);line-height:.8;padding:4px 2px}
-/* under the clock: the three sizes as a control, and the choice to share */
-.vtools{left:50%;top:calc(50% + clamp(58px,6.4vw,92px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;white-space:nowrap}
+
 .sizes{display:flex;align-items:flex-end;gap:9px}
 .sizes button{padding:4px 2px;line-height:0}
 .sizes button i{display:block;box-shadow:inset 0 0 0 1px currentColor}
@@ -206,10 +215,6 @@ div.sq{cursor:default}
 .sizes button[data-size="0.75"] i{width:15px;height:15px}
 .sizes button[data-size="1"] i{width:20px;height:20px}
 .sizes button.on i{background:currentColor}
-#vShare{text-decoration:underline;text-underline-offset:3px;padding:4px 0}
-#vShare:disabled{text-decoration:none;opacity:.8;cursor:default}
-.vtools [hidden]{display:none}
-#vShareNote{opacity:.75;text-transform:none}
 
 /* the sky I keep, filling the screen */
 #mine{color:var(--ink);position:fixed;inset:0;z-index:20;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
@@ -217,7 +222,6 @@ div.sq{cursor:default}
 #mine.open{opacity:1;visibility:visible;transition:opacity .45s ease,visibility 0s}
 #mineSky{position:absolute;inset:0;cursor:zoom-out;background-blend-mode:overlay,normal,normal;background-size:240px 240px,auto,auto}
 #mineClose{font-size:clamp(18px,1.5vw,22px);line-height:.8;padding:4px 2px}
-#mine .acts{margin:0}
 
 /* a saved image, held up so it can be kept by hand as well */
 #shot{position:fixed;inset:0;z-index:40;background:rgba(255,255,255,.97);color:var(--sheet-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:var(--pad)}
@@ -236,19 +240,49 @@ div.sq{cursor:default}
 
 @media (prefers-reduced-motion:reduce){ #archive,#view,#mine,.sq{transition:none} }
 
-/* whose place this is, and what the three sizes are for */
+/* whose place this is */
 .mid .from{margin-top:10px;opacity:.6;letter-spacing:.06em}
-.pick{display:none}
-.asking .pick{display:flex;left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);gap:22px;align-items:center}
-.asking .pick button{padding:14px 10px}
-.asking .pick button[data-size="0.5"] i{width:22px;height:22px}
-.asking .pick button[data-size="0.75"] i{width:33px;height:33px}
-.asking .pick button[data-size="1"] i{width:44px;height:44px}
-.asking .pick button:hover i,.asking .pick button:focus-visible i{background:currentColor}
-.pick::before{content:attr(data-label);position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:14px;text-transform:uppercase;letter-spacing:.08em;line-height:1;white-space:nowrap}
-.asking main > :not(.pick){opacity:0;visibility:hidden;pointer-events:none}
-.still.held{pointer-events:auto;cursor:default}
-.else{display:flex;align-items:center;gap:15px}
-.else button{padding:2px 0;opacity:.72}
-.else button:hover,.else button.on{opacity:1}
-.else button.on{text-decoration:underline;text-underline-offset:3px}
+.mid .from:empty{display:none}
+.else{display:flex;align-items:center;gap:12px}
+/* current location: the familiar arrow, next to the search field */
+#hereBtn{padding:5px 3px;line-height:0;opacity:.72}
+#hereBtn:hover,#hereBtn.on{opacity:1}
+#hereBtn.on path{fill:currentColor}
+#hereBtn.busy{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+
+/* ---------- three kinds of thing ----------
+   title  = names a place or a collection, does nothing (.home goes home, .head is plain)
+   link   = plain or underlined text, goes somewhere (About, the other gallery, View original project)
+   action = a ruled rectangle, does something (Live, Capture & Share, Merge skies, Save image) */
+.act{border:1px solid currentColor;padding:5px 10px;letter-spacing:.08em;line-height:1.2;text-transform:uppercase;white-space:nowrap;transition:background .2s ease,color .2s ease}
+.act:hover:not(:disabled),.act:focus-visible{background:var(--act-fg);color:var(--act-bg);border-color:var(--act-fg)}
+.act:disabled{opacity:.35;cursor:default}
+#archive,#shot{--act-fg:var(--sheet-ink);--act-bg:var(--sheet)}
+#mine,#view{--act-fg:var(--ink);--act-bg:var(--ink-inv)}
+.live.act:hover:not(:disabled) i{background:currentColor}
+
+/* ---------- above the shutter: where a capture goes, and the three sizes ---------- */
+.shoot{left:50%;transform:translateX(-50%);bottom:calc(var(--dock-b) + var(--cam) + 10px);display:flex;flex-direction:column;align-items:center;gap:9px;white-space:nowrap}
+#camNote{opacity:.75;letter-spacing:.06em;transition:opacity .3s ease;min-height:1.45em}
+#camNote.on{opacity:1}
+.shoot .sizes{position:relative}
+.shoot .sizes button{padding:6px 4px}
+.cam.off .shutter{opacity:.4}
+.cam.busy{pointer-events:none}
+/* the frozen frame: lifted off the live sky while it is being saved, then carried into the square at bottom left */
+.still.held,.still.fly{z-index:2}
+@media (max-width:760px){
+  .ctl{bottom:calc(var(--dock-b) + var(--cam) + 78px)}
+}
+
+/* the merged sky: what it is, and the one thing to do with it */
+.mergefoot{display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:min(46ch,80vw)}
+#mineSay{text-transform:none;letter-spacing:.01em;font-size:clamp(11.5px,.92vw,13.5px);line-height:1.6}
+
+.sub{margin-top:30px}
+.sub + .say{margin-top:8px}
+.otext .acts{margin-top:14px}
+.ownerbar{margin-top:26px}
+.ownerbar button{text-decoration:underline;text-underline-offset:3px;color:var(--sheet-ink)}
+[hidden]{display:none !important}

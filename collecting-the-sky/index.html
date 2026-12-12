@@ -16,13 +16,16 @@
 <main class="frame">
   <div class="tl">
     <h1 style="font:inherit"><button class="home" type="button">Still Looking Up</button></h1>
-    <button type="button" class="olink caps" id="openOrigin">Origin</button>
+    <button type="button" class="olink caps" id="openAbout">About</button>
   </div>
 
-  <!-- top right: where. Your own location, the five places from Ejun's diary, or any city by search. -->
+  <!-- top right: where. The five places from Ejun's diary; below them, your own location (the arrow) or any city by search. -->
   <div class="tr place caps">
     <div id="spots"></div>
-    <div class="else"><button type="button" class="caps" id="hereBtn">Current location</button><input id="q" type="text" placeholder="Search city" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search any city"></div>
+    <div class="else">
+      <button type="button" id="hereBtn" aria-label="Use my current location" title="Use my current location"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M14 2 2.6 7.1l4.9 1.4 1.4 4.9z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
+      <input id="q" type="text" placeholder="Search city" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search any city">
+    </div>
     <div id="results" hidden></div>
   </div>
 
@@ -33,69 +36,75 @@
     <div class="from" id="from"></div>
   </div>
 
-  <!-- bottom left: the sky I keep (every kept sky, as one), opens the collection -->
-  <button class="dock recent caps" id="openArchive" type="button" aria-label="Open the sky I keep">
-    <i id="thumb"></i><span><span class="word">The sky I keep</span><span class="count" id="count">0</span></span>
+  <!-- bottom left: the sky we share (every contributed sky, merged), opens the collective gallery -->
+  <button class="dock recent caps" id="openArchive" type="button" aria-label="Open The Sky We Share">
+    <i id="thumb"></i><span class="word">The sky we share <span class="count" id="count"></span></span>
   </button>
 
-  <!-- bottom centre: the shutter -->
-  <!-- above the shutter, always there: the poster's three sizes. Like a camera's zoom, it sets how the next sky is kept. -->
-  <div class="dock sizes pick" id="pick" role="group" aria-label="Significance: size of the next sky you keep" data-label="Significance">
-    <button type="button" data-size="0.5" aria-label="Small"><i></i></button>
-    <button type="button" data-size="0.75" aria-label="Medium"><i></i></button>
-    <button type="button" data-size="1" aria-label="Large"><i></i></button>
+  <!-- bottom centre: the shutter is the action. Above it: where a capture goes (this line also confirms it), and the poster's three sizes. -->
+  <div class="dock shoot caps">
+    <p id="camNote" role="status" aria-live="polite"></p>
+    <div class="sizes" id="pick" role="group" aria-label="Significance: how much room the next sky gets">
+      <button type="button" data-size="0.5" aria-label="Small, ×0.5" title="×0.5"><i></i></button>
+      <button type="button" data-size="0.75" aria-label="Medium, ×0.75" title="×0.75"><i></i></button>
+      <button type="button" data-size="1" aria-label="Large, ×1" title="×1"><i></i></button>
+    </div>
   </div>
-  <button class="dock cam" id="capture" type="button" aria-label="Keep this sky"><span class="shutter"><i></i></span></button>
+  <button class="dock cam" id="capture" type="button" aria-label="Capture this sky and add it to The Sky We Share"><span class="shutter"><i></i></span></button>
 
-  <!-- bottom right: time and cloud -->
+  <!-- bottom right: time is a control; cloud cover is a reading; Live returns both to now -->
   <div class="dock ctl caps">
-    <label for="time">Time</label>
-    <input id="time" type="range" min="0" max="1439" step="1">
-    <button id="now" type="button" class="caps">Live</button>
-
-    <label for="cloud">Cloud</label>
-    <input id="cloud" type="range" min="0" max="100" step="1" value="0">
-    <span id="cloudVal">–</span>
-
+    <input id="time" type="range" min="0" max="1439" step="1" aria-label="Time of day" title="Time of day">
+    <button id="now" type="button" class="act live on" aria-pressed="true"><i></i>Live</button>
+    <p id="cloudLine"><svg viewBox="0 0 20 12" width="17" height="10" aria-hidden="true"><path d="M5.2 11.2h9.4a3.2 3.2 0 0 0 .5-6.36A4.6 4.6 0 0 0 6.3 3.9 3.7 3.7 0 0 0 5.2 11.2z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg><span id="cloudVal">…</span></p>
     <p id="wxNote"></p>
   </div>
 </main>
 
-<!-- the sheet: the album (mine, and everyone's if the shared sky is connected) or Origin. It covers the whole screen; × closes it. -->
-<section id="archive" aria-label="Collection">
+<!-- the sheet: the collective gallery (default), Ejun's own archive, or About. It covers the whole screen; × closes it. -->
+<section id="archive" aria-label="Gallery">
   <button id="closeArchive" type="button" aria-label="Back to the sky right now">×</button>
   <div class="scroll">
 
-    <!-- THE SKY I KEEP -->
-    <div class="pane" id="paneKept">
-      <!-- an album. One line on top: press it to see every kept sky as one. -->
-      <p class="albumhead caps"><button id="showMine" class="head" type="button">The sky I keep</button><span class="dim" id="keptFacts"></span><button id="toShared" class="other" type="button" hidden>The sky we share</button></p>
-      <div class="field" id="grid"></div>
-      <p class="caps dim" id="empty">Nothing kept yet</p>
-    </div>
-
-    <!-- THE SKY WE SHARE -->
+    <!-- THE SKY WE SHARE: the primary archive -->
     <div class="pane" id="paneShared" hidden>
-      <p class="albumhead caps"><button id="showOurs" class="head" type="button">The sky we share</button><span class="dim" id="sharedFacts"></span><button id="toKept" class="other" type="button">The sky I keep</button></p>
+      <p class="albumhead caps"><span class="head">The sky we share</span><span class="dim" id="sharedFacts"></span><button id="mergeShared" class="act" type="button">Merge skies</button><button id="toKept" class="other" type="button">The sky I keep</button></p>
       <p class="line caps dim" id="sharedLine"></p>
       <div class="field" id="sharedGrid"></div>
       <p class="caps dim" id="sharedEmpty" hidden></p>
     </div>
 
-    <!-- ORIGIN -->
-    <div class="pane" id="paneOrigin" hidden>
+    <!-- THE SKY I KEEP: Ejun's own archive -->
+    <div class="pane" id="paneKept" hidden>
+      <p class="albumhead caps"><span class="head">The sky I keep</span><span class="dim" id="keptFacts"></span><button id="mergeKept" class="act" type="button">Merge skies</button><button id="toShared" class="other" type="button">The sky we share</button></p>
+      <p class="line caps dim" id="keptLine"></p>
+      <div class="field" id="grid"></div>
+      <p class="caps dim" id="empty" hidden></p>
+      <p class="acts caps"><a href="https://ejunan.com" target="_blank" rel="noopener">View original project</a></p>
+      <p class="ownerbar caps dim" id="ownerBar" hidden><span id="ownerSay"></span> <button id="moveKept" type="button" hidden>Add them to the archive</button></p>
+    </div>
+
+    <!-- ABOUT -->
+    <div class="pane" id="paneAbout" hidden>
       <div class="origin">
         <div class="otext">
-          <h2 class="caps">Origin</h2>
-          <p class="caps dim">Beyond the Margins of Earth · 01.03.2022 – 06.24.2024</p>
-          <p class="caps" id="fivePlaces"></p>
-          <p class="say">This project is all about the sky. Though it is always the same sky, capturing these moments in different places makes each photo unique. The sky is a constant presence, no matter where I am in the world. By photographing the sky, I created a visual diary that helps me remember specific moments.</p>
-          <p class="say">I have thousands of sky photos, each tied to my emotions and the locations where they were taken. From this collection, I selected 232 shots and categorized them into three sub-sections: place, people, and feeling. Each is represented by squares, with colors reflecting where I was, who I was with, and the emotions I experienced. Empty squares represent times of faded memory, while gradients show complex emotions.</p>
-          <p class="say">The three sizes of the square indicate the moment's significance.</p>
+          <h2 class="caps">About</h2>
+          <p class="say">This project began with my personal habit of photographing the sky to preserve moments, even though I rarely return to those photographs afterward.</p>
+
+          <p class="caps dim sub">Original project · Beyond the Margins of Earth · 01.03.2022 – 06.24.2024</p>
+          <p class="say">I have thousands of sky photos, each tied to my emotions and the locations where they were taken. For a poster, I selected 232 of them and translated them into a visual system of colors and squares: where I was, who I was with, and what I felt. The three sizes of the square indicate the moment's significance.</p>
           <p class="legend caps dim" aria-hidden="true"><i style="--s:1"></i>×1 <i style="--s:.75"></i>×0.75 <i style="--s:.5"></i>×0.5</p>
-          <p class="say">Based on the photos I took of the sky, I adjusted the colors to reflect what I see. I created a color palette based on the sky as I remember it, because the colors I see in my memory differ from those captured in the photos.</p>
-          <p class="say">This website continues with that palette. The five places above are the ones in my diary. Anywhere else is a new sky, shown in the colors of mine. The skies you keep, and the size you give them, are yours.</p>
-          <p class="acts caps"><a href="https://ejunan.com" target="_blank" rel="noopener">See the original project</a></p>
+          <p class="say">I created the color palette based on the sky as I remember it, because the colors I see in my memory differ from those captured in the photos.</p>
+          <p class="acts caps"><a href="https://ejunan.com" target="_blank" rel="noopener">View original project</a></p>
+
+          <p class="caps dim sub">This website</p>
+          <p class="say">The colors here are not sampled from the actual sky. The website takes that same palette and the same squares, and lets the present change them: the place, its local time, its sunrise and sunset, and its cloud cover. <span id="fivePlaces"></span> are the places in my diary. Anywhere else is a new sky, seen in the colors of mine.</p>
+          <p class="say">Press the shutter to capture the sky of a place, choose how much the moment matters, and it joins The Sky We Share, an archive made by everyone who visits. Merge Skies forms a single sky from many different places, people, and moments.</p>
+          <p class="say">The goal is not to reproduce the sky accurately. It is to reinterpret it through memory, time, place, and collective participation.</p>
+
+          <p class="caps dim sub">Data</p>
+          <p class="say small">Cloud cover, precipitation, sunrise and sunset: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0), read again every ten minutes. City search: Open-Meteo Geocoding. Current location: your browser, named by BigDataCloud. The Sky We Share is stored with Supabase: each capture keeps its colors, size, city, local date and time, and cloud cover. No names, no coordinates.</p>
+          <p class="caps dim" id="wxDetail"></p>
         </div>
         <div class="ovisual">
           <figure><div id="paletteStrip"></div><figcaption class="caps dim">My sky colors, as one 24-hour loop</figcaption></figure>
@@ -110,8 +119,8 @@
   </div>
 </section>
 
-<!-- one kept sky, large -->
-<section id="view" class="caps" aria-label="A kept sky">
+<!-- one sky, large -->
+<section id="view" class="caps" aria-label="One sky">
   <div id="vsky"></div>
   <div class="frame">
     <span class="tl" id="vIndex"></span>
@@ -121,22 +130,18 @@
       <div class="clock" id="vClock"></div>
       <div class="day" id="vDay"></div>
     </div>
-    <div class="vtools">
-      <button id="vShare" type="button" hidden>Add to the sky we share</button>
-      <span id="vShareNote" hidden></span>
-    </div>
-    <!-- every kept sky in a row, like a camera roll; the one on screen is the larger square -->
+    <!-- the whole collection in a row, like a camera roll; the one on screen is the larger square -->
     <div id="vstrip"></div>
   </div>
 </section>
 
-<!-- the sky I keep, large: every kept sky as one -->
-<section id="mine" class="caps" aria-label="Every sky as one">
+<!-- a collection merged into one sky -->
+<section id="mine" class="caps" aria-label="Merged sky">
   <div id="mineSky"></div>
   <div class="frame">
     <span class="tl" id="mineFacts"></span>
     <button class="tr" id="mineClose" type="button" aria-label="Close">×</button>
-    <p class="bl acts"><button id="saveSky" type="button">Save</button></p>
+    <div class="bl mergefoot"><p id="mineSay"></p><button id="saveSky" class="act" type="button">Save image</button></div>
   </div>
 </section>
 

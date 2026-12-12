@@ -3,9 +3,9 @@
 const $ = id => document.getElementById(id);
 
 /* ================= 0. The sky we share: connection =================
-   Leave both empty and the "Shared" section stays hidden. To switch it on, create a free Supabase project,
-   run the SQL from the setup note once, and paste the project URL and the anon (public) key here.
-   The anon key is meant to be public; what it may do is limited by the table's policies, not by hiding it. */
+   The collective archive is a real table (Supabase). The project URL and the publishable key below are meant to be
+   public: what they may do is limited by the table's policies (anyone may read and add; nobody may change or delete).
+   Never put a secret or service_role key in this file. */
 const SHARED = {
   url: 'https://iryyiuemnewqsfasprbx.supabase.co',     // e.g. 'https://abcdefghijklmnop.supabase.co'
   key: 'sb_publishable_dUffG3sh51ntyz1pTfG3hQ_o3X-9m9Z'      // the project's publishable (public) key
@@ -90,12 +90,16 @@ function inkOf(s){                 // type turns dark while the sky behind it is
 /* ================= 2. Place and time ================= */
 /* The five places from Ejun's own diary (the poster, Beyond the Margins of Earth). Everything else is the visitor's. */
 const FEATURED = [
-  {name:'Seoul',         country:'South Korea',   lat:37.5665, lon:126.9780,  tz:'Asia/Seoul'},
-  {name:'Tokyo',         country:'Japan',         lat:35.6762, lon:139.6503,  tz:'Asia/Tokyo'},
-  {name:'Los Angeles',   country:'United States', lat:34.0522, lon:-118.2437, tz:'America/Los_Angeles'},
-  {name:'San Francisco', country:'United States', lat:37.7749, lon:-122.4194, tz:'America/Los_Angeles'},
-  {name:'Arizona',       country:'United States', lat:33.4484, lon:-112.0740, tz:'America/Phoenix'},
+  {name:'Seoul',         country:'South Korea', lat:37.5665, lon:126.9780,  tz:'Asia/Seoul'},
+  {name:'Tokyo',         country:'Japan',       lat:35.6762, lon:139.6503,  tz:'Asia/Tokyo'},
+  {name:'Los Angeles',   region:'California', country:'USA', lat:34.0522, lon:-118.2437, tz:'America/Los_Angeles'},
+  {name:'San Francisco', region:'California', country:'USA', lat:37.7749, lon:-122.4194, tz:'America/Los_Angeles'},
+  {name:'Arizona',       country:'USA',         lat:33.4484, lon:-112.0740, tz:'America/Phoenix'},
 ];
+/* how a place is written: City, Country — and City, State, USA inside the United States */
+const SHORT = {'United States':'USA', 'United States of America':'USA', 'United Kingdom':'UK', 'United Arab Emirates':'UAE'};
+const shortCountry = c => { c = String(c || '').replace(/\s*\(the\)$/i, '').trim(); return SHORT[c] || c; };
+const tail = p => [p.country === 'USA' && p.region && p.region !== p.name ? p.region : '', p.country].filter(Boolean).join(', ');
 const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -107,7 +111,7 @@ let here = null;                  // the visitor's own location, once the browse
 let geo = 'idle';                 // idle | asking | ok | off
 let chosen = false;               // the visitor picked a place themselves
 let scrub = null;                 // null = live clock, otherwise an hour 0–24 set by hand
-let cloudTarget = 0;              // 0–1. Only ever set from the API, or by hand when the API is unreachable
+let cloudTarget = 0;              // 0–1. Only ever set from the API: now, or the hour chosen on the time slider
 let rainTarget = 0;               // 0–1, from the API's precipitation
 let wx = {state:'loading', at:'', rise:'', set:''};   // loading | live | stale | none
 let sunSrc = 'calc';              // 'api' once Open-Meteo's sunrise/sunset are in use
@@ -123,7 +127,7 @@ function tzAbbr(tz){
   try{ return new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'short'}).formatToParts(new Date()).find(p=>p.type==='timeZoneName').value; }catch(e){ return ''; }
 }
 const local = () => new Date(Date.now() + offMs);     // read with getUTC*
-const title = p => p.country ? `${p.name}, ${p.country}` : p.name;
+const title = p => [p.name, tail(p)].filter(Boolean).join(', ');
 
 /* Sunrise and sunset pin the palette: the pale yellow arrives at the real sunrise, the peach at the real sunset.
    setSun() takes clock hours. The values come from Open-Meteo; solar() is the stand-in
@@ -165,9 +169,9 @@ function setPlace(p){
   place = p; if (!p.tz) p.tz = browserTz;
   offMs = tzOffsetMs(p.tz); zone = p.zone || tzAbbr(p.tz); solar();
   $('city').textContent = title(p); lastStamp = '';
-  $('from').textContent = FEATURED.includes(p) ? 'From my diary' : 'A new place, in the colors of my sky';   // whose memory this place is
+  $('from').textContent = FEATURED.includes(p) ? 'From my diary' : '';   // only the five places that are mine are marked
   wx = {state:'loading', at:'', rise:'', set:'', mm:0}; wxPlace = null; wxFails = 0;
-  loadSky(); markLoc(); markAtm();
+  loadSky(); markLoc(); applyAtm();
 }
 
 /* ================= 3. External data: Open-Meteo Forecast API =================
@@ -175,11 +179,12 @@ function setPlace(p){
      latitude, longitude     the selected place
      current=cloud_cover     total cloud cover now, 0–100 %      → veil, saturation, contrast
      current=precipitation   rain + showers + snow, mm in the last 15 min → darker, softer
+     hourly=cloud_cover,precipitation   today, hour by hour → the cloud cover of an hour chosen on the time slider
      daily=sunrise,sunset    today's sun times, local ISO strings → where dawn and dusk sit in the palette
      timezone=auto           answer in the place's own time zone  → the local clock (IANA name, DST-aware)
      forecast_days=1
    The response is JSON. Nothing below invents a value: if the request fails the page says so. */
-const WX_URL = p => `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=cloud_cover,precipitation&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
+const WX_URL = p => `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=cloud_cover,precipitation&hourly=cloud_cover,precipitation&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
 const hourOf = iso => { const m = /T(\d\d):(\d\d)/.exec(iso || ''); return m ? +m[1] + m[2]/60 : NaN; };
 let wxPlace = null, wxTimer;
 let wxFails = 0, wxLogged = false, wxLastTry = 0, wxWhy = '';
@@ -208,8 +213,10 @@ async function loadSky(){
     if (data.timezone_abbreviation && !/^GMT|^[+-]/.test(data.timezone_abbreviation)) p.zone = zone = data.timezone_abbreviation;
     if (set > rise){ sunSrc = 'api'; setSun(rise, set); } else solar();
 
-    cloudTarget = cloud/100; rainTarget = Math.min(1, mm/1.5); wxPlace = p; lastStamp = '';
-    wx = {state:'live', mm, at:(data.current.time || '').slice(11,16), rise:(data.daily.sunrise[0] || '').slice(11,16), set:(data.daily.sunset[0] || '').slice(11,16)};
+    const H = data.hourly, hours = H && Array.isArray(H.time) && Array.isArray(H.cloud_cover)
+      ? H.time.map((t, i) => ({h: Math.floor(hourOf(t)), cloud: H.cloud_cover[i], mm: +(H.precipitation || [])[i] || 0})).filter(x => typeof x.cloud === 'number' && x.h >= 0) : [];
+    liveCloud = cloud/100; liveRain = Math.min(1, mm/1.5); wxPlace = p; lastStamp = '';
+    wx = {state:'live', hours, mm, at:(data.current.time || '').slice(11,16), rise:(data.daily.sunrise[0] || '').slice(11,16), set:(data.daily.sunset[0] || '').slice(11,16)};
     if (wxLogged) console.info('Open-Meteo is reachable again.');
     wxFails = 0; wxLogged = false; wxWhy = '';
     wxTimer = setTimeout(loadSky, 10*60*1000);             // read again in 10 minutes
@@ -225,44 +232,61 @@ async function loadSky(){
       wxLogged = true;
     }
     if (wxPlace === p) wx.state = 'stale';                 // keep the last real reading, marked as old
-    else { wx = {state:'none', at:'', rise:'', set:'', mm:0}; cloudTarget = 0; rainTarget = 0; }   // never carry another city's clouds
+    else { wx = {state:'none', at:'', rise:'', set:'', mm:0}; liveCloud = 0; liveRain = 0; }   // never carry another city's clouds
     const wait = WX_RETRY_MIN[Math.min(wxFails, WX_RETRY_MIN.length - 1)]; wxFails++;
     wxTimer = setTimeout(loadSky, wait*60*1000);           // 1, 2, 5, 10, then every 15 minutes
   }finally{ clearTimeout(giveUp); }
-  markAtm();
+  applyAtm();
 }
 // recover as soon as there is a reason to think the connection is back
 addEventListener('online', () => { wxFails = 0; loadSky(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - wxLastTry > 60*1000) loadSky(); });
 
-/* ================= 4. Controls: place, time, cloud ================= */
+/* ================= 4. Controls: place, time; cloud cover is a reading ================= */
 const el = (tag, props, text) => { const n = document.createElement(tag); Object.assign(n, props||{}); if (text != null) n.textContent = text; return n; };
-const qEl = $('q'), listEl = $('results'), timeEl = $('time'), cloudEl = $('cloud');
+const qEl = $('q'), listEl = $('results'), timeEl = $('time');
 function liveMinutes(){ const d = local(); return d.getUTCHours()*60 + d.getUTCMinutes(); }
 
-/* ---- time: drag to look at another hour, "Live" to come back ---- */
+/* ---- time: drag to look at another hour of today. That leaves Live; the Live button comes back to now. ---- */
 function markTime(){
-  const b = $('now');
-  b.classList.toggle('back', scrub != null);
+  const b = $('now'), live = scrub == null;
+  b.classList.toggle('on', live); b.setAttribute('aria-pressed', live);
+  b.title = live ? 'Following the local time and the current weather' : 'Return to the local time and the current weather';
+  markCam();
 }
-timeEl.addEventListener('input', () => { scrub = timeEl.value/60; lastStamp = ''; markTime(); });
-$('now').addEventListener('click', () => { scrub = null; lastStamp = ''; timeEl.value = liveMinutes(); markTime(); });
+function goLive(){ scrub = null; lastStamp = ''; timeEl.value = liveMinutes(); if (!capBusy) camNote.classList.remove('on'); markTime(); applyAtm(); }
+timeEl.addEventListener('input', () => { scrub = timeEl.value/60; lastStamp = ''; markTime(); applyAtm(); });
+$('now').addEventListener('click', goLive);
 
-/* ---- cloud: a reading while Open-Meteo answers, a control only when it doesn't ---- */
-cloudEl.addEventListener('input', () => { if (wx.state === 'none'){ cloudTarget = cloudEl.value/100; markAtm(); } });
+/* ---- cloud cover: never set by hand. Live = the current reading. A chosen hour = that hour of today from the
+        same Open-Meteo response (an earlier hour, or the forecast). No reading for it = no veil, and the page says so. ---- */
+let liveCloud = 0, liveRain = 0, atm = {known:false, pct:0, when:''};
+function applyAtm(){
+  if (wx.state === 'loading'){ atm = {known:false, pct:0, when:''}; }
+  else if (wx.state === 'none'){ cloudTarget = 0; rainTarget = 0; atm = {known:false, pct:0, when:''}; }
+  else if (scrub == null){ cloudTarget = liveCloud; rainTarget = liveRain; atm = {known:true, pct:Math.round(liveCloud*100), when:''}; }
+  else {
+    const h = Math.floor(scrub) % 24, row = (wx.hours || []).find(x => x.h === h);
+    if (row){ cloudTarget = row.cloud/100; rainTarget = Math.min(1, row.mm/6); atm = {known:true, pct:Math.round(row.cloud), when:`${two(h)}:00 ${scrub*60 > liveMinutes() ? 'forecast' : 'today'}`}; }
+    else { cloudTarget = 0; rainTarget = 0; atm = {known:false, pct:0, when:`no data for ${two(h)}:00`}; }
+  }
+  markAtm();
+}
 function markAtm(){
-  const pct = Math.round(cloudTarget*100), byHand = wx.state === 'none';
-  cloudEl.disabled = !byHand;
-  if (!byHand || document.activeElement !== cloudEl) cloudEl.value = pct;
-  $('cloudVal').textContent = wx.state === 'loading' ? '…' : pct + '%';
+  $('cloudVal').textContent = wx.state === 'loading' ? '…' : atm.known ? atm.pct + '%' : '—';
+  // the main screen shows only the reading; what it is and where it came from sit in the tooltip and in About
   const sun = wx.rise ? `Sun ${wx.rise}–${wx.set}` : '';
-  const note = $('wxNote');
-  note.textContent =
-    wx.state === 'live'    ? [`Open-Meteo ${wx.at}`, sun, wx.mm > 0 ? `Rain ${wx.mm} mm` : ''].filter(Boolean).join(' · ') :
-    wx.state === 'stale'   ? `Last read ${wx.at}, not current` :
+  const what = atm.known ? `Cloud cover ${atm.pct}%${atm.when ? ' at ' + atm.when : ' now'}` : atm.when ? `Cloud cover: ${atm.when}` : 'Cloud cover unknown';
+  const detail =
+    wx.state === 'live'    ? [title(place), what, sun, wx.mm > 0 ? `Rain ${wx.mm} mm` : '', `Open-Meteo, read ${wx.at} ${zone}`].filter(Boolean).join(' · ') :
+    wx.state === 'stale'   ? [title(place), `Last read ${wx.at}, not current`].join(' · ') :
     wx.state === 'loading' ? 'Reading weather…' :
-                             'Weather offline · cloud set by hand';
-  note.title = wxWhy || '';
+                             [title(place), 'Weather unavailable' + (wxWhy ? ` (${wxWhy})` : '')].join(' · ');
+  $('cloudLine').title = wx.state === 'live' ? `${what} · Open-Meteo` : detail;
+  $('cloudLine').setAttribute('aria-label', $('cloudLine').title);
+  $('wxDetail').textContent = detail;
+  // on the main screen, words appear only when the reading cannot be trusted
+  $('wxNote').textContent = wx.state === 'stale' ? 'Weather not current' : wx.state === 'none' ? 'Weather unavailable' : '';
 }
 
 /* ---- place: your own location and the diary's five places are always on show; the field searches any city ---- */
@@ -271,7 +295,9 @@ function markLoc(){
   const box = $('spots'); box.textContent = '';
   const add = (text, fn, on) => { const b = el('button', {type:'button', className:'caps' + (on ? ' on' : '')}, text); b.addEventListener('click', fn); box.appendChild(b); };
   FEATURED.forEach(c => add(c.name, () => pick(c), place === c));
-  const hb = $('hereBtn'); hb.textContent = geo === 'asking' ? 'Locating…' : 'Current location'; hb.classList.toggle('on', !!here && place === here);
+  const hb = $('hereBtn'), label = geo === 'asking' ? 'Finding your location…' : 'Use my current location';
+  hb.classList.toggle('on', !!here && place === here); hb.classList.toggle('busy', geo === 'asking');
+  hb.title = label; hb.setAttribute('aria-label', label);
 }
 $('hereBtn').addEventListener('click', () => locate(true));
 function say(text){ listMsg = text || ''; renderList(); }
@@ -279,7 +305,7 @@ function renderList(){               // search results, or a short message, unde
   listEl.textContent = '';
   if (listMsg) listEl.appendChild(el('span', null, listMsg));
   hits.forEach(h => {
-    const b = el('button', {type:'button', className:'caps'}, [h.name, h.region !== h.name && h.region, h.country].filter(Boolean).join(', '));
+    const b = el('button', {type:'button', className:'caps'}, [h.name, h.region !== h.name && h.region, h.country].filter(Boolean).join(', '));   // the list keeps the region, to tell same-named cities apart
     b.addEventListener('click', () => pick(h));
     listEl.appendChild(b);
   });
@@ -298,20 +324,20 @@ qEl.addEventListener('keydown', e => {
 /* current location: asked once on open, and again whenever "Current location" is chosen */
 function locate(asked){
   if (here && asked){ setPlace(here); done(); return; }
-  const fail = () => { geo = 'off'; markLoc(); if (asked) say('Current location is not available. Pick a city or search instead.'); };
+  const fail = () => { geo = 'off'; markLoc(); if (asked) say('Your location is not available. Allow it in the browser, or pick or search a city.'); };
   if (!navigator.geolocation) return fail();
   geo = 'asking'; markLoc();
   try{
     navigator.geolocation.getCurrentPosition(async pos => {
       const lat = pos.coords.latitude, lon = pos.coords.longitude;
-      let name = '', country = '';
+      let name = '', country = '', region = '';
       try{                         // coordinates → approximate city
         const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
         const j = await r.json();
         name = j.city || j.locality || j.principalSubdivision || '';
-        country = (j.countryName || '').replace(/\s*\(the\)$/i, '');
+        country = shortCountry(j.countryName); region = j.principalSubdivision || '';
       }catch(e){}
-      here = {name: name || `${lat.toFixed(1)}°, ${lon.toFixed(1)}°`, country, lat, lon, tz: browserTz};
+      here = {name: name || `${lat.toFixed(1)}°, ${lon.toFixed(1)}°`, region, country, lat, lon, tz: browserTz};
       geo = 'ok';
       if (asked){ setPlace(here); done(); } else if (!chosen) setPlace(here); else markLoc();
     }, fail, {timeout:10000, maximumAge:10*60*1000});
@@ -329,7 +355,7 @@ qEl.addEventListener('input', () => {
       if (!r.ok) throw 0;
       const j = await r.json();
       if (seq !== qSeq) return;
-      hits = (j.results || []).map(x => ({name:x.name, region:x.admin1, country:x.country || x.country_code || '', lat:x.latitude, lon:x.longitude, tz:x.timezone}));
+      hits = (j.results || []).map(x => ({name:x.name, region:x.admin1, country:shortCountry(x.country || x.country_code), lat:x.latitude, lon:x.longitude, tz:x.timezone}));
       listMsg = hits.length ? '' : 'No city found.';
     }catch(err){ if (seq !== qSeq) return; listMsg = 'City search could not be reached from this page.'; }
     renderList();
@@ -366,19 +392,19 @@ function frame(t){
     lastStamp = txt;
     if (scrub == null && document.activeElement !== timeEl) timeEl.value = liveMinutes();
     $('clock').textContent = s.hm;
-    $('day').textContent = `${s.day} ${s.zone}` + (s.manual ? ' · Manual time' : '');
+    $('day').textContent = s.day;
   }
   requestAnimationFrame(frame);
 }
 setInterval(() => { offMs = tzOffsetMs(place.tz); if (sunSrc !== 'api') solar(); }, 5*60*1000);
 
 /* ================= 6. The collection: what a kept sky is, and how many become one ================= */
-let items = store.get('sky-archive-v1', []);      // newest first; lives only in this browser
+let items = store.get('sky-archive-v1', []);      // newest first; lives only in this browser. Since the gallery became collective, only the owner's browser adds to it
 if (!Array.isArray(items)) items = [];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const SIZES = [.5, .75, 1];                        // the poster's three sizes
 const sizeOf = it => SIZES.includes(+it.size) ? +it.size : .75;
-const when = it => `${it.time} ${it.zone||''}${it.manual ? ' · manual time' : ''}`;
+const when = it => `${it.time} ${it.zone||''}${it.manual ? ' · selected time' : ''}`;
 const where = it => it.country ? `${it.place}, ${it.country}` : it.place;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
 
@@ -418,70 +444,92 @@ function blend(list){
   return {stops, gray:[0,0,0], veil:0};
 }
 
-/* ================= 7. Keeping a sky ================= */
-function capture(){
-  if (!cur || pending) return;
-  const s = stampNow();
-  // 1. freeze: copy the values of this exact frame. Nothing here points back at the live sky.
-  const it = {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
-    stops: cur.stops.slice(), gray: cur.gray.slice(), veil: cur.veil, cloud: cur.cloud, rain: cur.rain,
-    size: .75,
-    place: place.name, country: place.country || '', weather: wx.state, date: `${s.day} ${s.year}`, time: s.time, zone: s.zone, manual: s.manual, at: Date.now()
-  };
-  $('capture').querySelector('i').animate([{transform:'scale(1)'},{transform:'scale(.84)'},{transform:'scale(1)'}], {duration:240, easing:'ease-out'});
-  // 2. the frame separates from the live sky and waits. Nothing is kept until a size is chosen; no timer.
-  const el = document.createElement('div');
-  el.className = 'still held';
-  el.style.background = skyCSS(it);
-  document.body.appendChild(el);
-  const r = rects();
-  Object.assign(el.style, r.apart, {boxShadow: EDGE});
-  if (!calm.matches) el.animate([{...r.full, boxShadow:'0 0 0 1px rgba(255,255,255,0)'}, {...r.apart, boxShadow:EDGE}], {duration:420, easing:'cubic-bezier(.2,.7,.2,1)'});
-  el.addEventListener('click', letGo);            // touching the frame anywhere else lets it go
-  pending = {it, el};
-  document.body.classList.add('asking');
-}
-/* 3. the poster's three squares: how much this moment matters decides how much room it gets */
-const cam = $('capture'), pickEl = $('pick');
-let pending = null;
+/* ================= 7. Capture =================
+   The shutter is the action: one press freezes the frame on screen and sends it straight to The Sky We Share.
+   The size (the poster's ×1, ×0.75, ×0.5) is chosen beforehand, above the shutter, like a setting on a camera.
+   The frame lifts off the live sky while it is being saved; "Sky captured" appears only once the archive has it.
+   A sky made with the time slider is not sent: the archive holds live skies only. */
+const cam = $('capture'), pickEl = $('pick'), camNote = $('camNote');
+let capBusy = false, noteTimer = 0;
+let shotSize = SIZES.includes(store.get('sky-size', .75)) ? store.get('sky-size', .75) : .75;
 const EDGE = '0 0 0 1px rgba(255,255,255,.9), 0 18px 60px rgba(0,0,0,.2)';
 function rects(){
   const W = innerWidth, H = innerHeight, m = Math.min(W, H)*.06;
   return {full: {left:'0px', top:'0px', width:W+'px', height:H+'px'}, apart: {left:m+'px', top:m+'px', width:(W-2*m)+'px', height:(H-2*m)+'px'}};
 }
-function keep(size){
-  if (!pending) return;
-  const {it, el} = pending; pending = null;
-  it.size = SIZES.includes(size) ? size : .75;
-  items.unshift(it); store.set('sky-archive-v1', items);
-  document.body.classList.remove('asking');
-  lift(it, el);
-}
-function letGo(){
-  if (!pending) return;
-  const {el} = pending; pending = null;
-  document.body.classList.remove('asking');
-  el.animate([{opacity:1},{opacity:0}], {duration:300, fill:'forwards'}).onfinish = () => el.remove();
-}
-pickEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => keep(+b.dataset.size)));
-cam.addEventListener('click', capture);
-addEventListener('keydown', e => { if (e.key === 'Escape' && pending) letGo(); });
+function markPick(){ pickEl.querySelectorAll('button').forEach(b => { const on = +b.dataset.size === shotSize; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+pickEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { shotSize = +b.dataset.size; store.set('sky-size', shotSize); markPick(); }));
 
-/* the still frame: lifted out of the live sky, then carried into the square of the sky I keep */
-function lift(it, el){
-  const arrive = () => { renderCount(true); if (tab === 'kept') renderKept(); };
+/* the line above the shutter: at rest it says where a capture goes; for a moment it reports what just happened */
+function restNote(){
+  return !sharedOn()   ? 'Archive not connected'
+       : scrub != null ? 'Live to capture'
+       :                 'Capture to share';
+}
+function markCam(){
+  cam.classList.toggle('off', scrub != null || !sharedOn());
+  if (!camNote.classList.contains('on')) camNote.textContent = restNote();
+}
+function say2(text, ms){                 // a brief report, then back to the resting line
+  camNote.textContent = text; camNote.classList.add('on');
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { camNote.classList.remove('on'); camNote.textContent = restNote(); }, ms || 3200);
+}
+
+async function capture(){
+  if (!cur || capBusy) return;
+  if (!sharedOn()) return say2('Archive not connected');
+  if (scrub != null) return say2('Live skies only');
+  const s = stampNow();
+  // freeze: copy the values of this exact frame. Nothing here points back at the live sky.
+  const it = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    stops: cur.stops.slice(), gray: cur.gray.slice(), veil: cur.veil, cloud: cur.cloud, rain: cur.rain,
+    size: shotSize,
+    place: place.name, country: tail(place), weather: wx.state, date: `${s.day} ${s.year}`, time: s.time, zone: s.zone, manual: false, at: Date.now()
+  };
+  const key = [it.place, it.date, it.time.slice(0,5)].join('|');           // one sky per place per minute from this browser
+  if (store.get('sky-last', '') === key) return say2('Already captured this minute');
+  capBusy = true; cam.classList.add('busy');
+  cam.querySelector('i').animate([{transform:'scale(1)'},{transform:'scale(.84)'},{transform:'scale(1)'}], {duration:240, easing:'ease-out'});
+  // the frame separates from the live sky and is held there while the archive answers
+  const still = document.createElement('div');
+  still.className = 'still held';
+  still.style.background = skyCSS(it);
+  document.body.appendChild(still);
+  const r = rects();
+  Object.assign(still.style, r.apart, {boxShadow: EDGE});
+  const apart = calm.matches ? null : still.animate([{...r.full, boxShadow:'0 0 0 1px rgba(255,255,255,0)'}, {...r.apart, boxShadow:EDGE}], {duration:380, easing:'cubic-bezier(.2,.7,.2,1)'});
+  clearTimeout(noteTimer); camNote.classList.add('on'); camNote.textContent = 'Saving…';
+  let ok = true;
+  try{ await Promise.all([shareSky(it), apart ? apart.finished.catch(() => {}) : null]); }
+  catch(err){ ok = false; console.warn('Could not share this sky:', err); }
+  capBusy = false; cam.classList.remove('busy');
+  if (!ok){                               // nothing was saved, and the page says so
+    still.animate([{opacity:1},{opacity:0}], {duration:350, fill:'forwards'}).onfinish = () => still.remove();
+    return say2('Not saved · try again', 5000);
+  }
+  store.set('sky-last', key);
+  shared.unshift(it); if (sharedState !== 'ok') sharedState = 'ok';         // shown at once (it.mine was set by shareSky); the next read confirms it
+  say2('Sky captured');
+  lift(it, still);
+}
+cam.addEventListener('click', capture);
+
+/* the captured frame shrinks into the merged square at bottom left */
+function lift(it, still){
+  const arrive = () => { renderCount(true); if (tab === 'shared') renderShared(); if (tab === 'kept') renderKept(); };
   const a = $('thumb').getBoundingClientRect();
   const end = {left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px'};
-  el.classList.remove('held');
+  still.classList.remove('held'); still.classList.add('fly');
   if (calm.matches){
-    el.animate([{opacity:1},{opacity:0}], {duration:500, fill:'forwards'}).onfinish = () => { el.remove(); arrive(); };
+    still.animate([{opacity:1},{opacity:0}], {duration:500, fill:'forwards'}).onfinish = () => { still.remove(); arrive(); };
     return;
   }
-  el.animate([{...rects().apart, boxShadow:EDGE}, {...end, boxShadow:EDGE}], {duration:800, easing:'cubic-bezier(.7,0,.2,1)', fill:'both'}).onfinish = () => { el.remove(); arrive(); };
+  still.animate([{...rects().apart, boxShadow:EDGE}, {...end, boxShadow:EDGE}], {duration:800, easing:'cubic-bezier(.7,0,.2,1)', fill:'both'}).onfinish = () => { still.remove(); arrive(); };
 }
 
-/* ================= 8. The sheet: Kept / Shared / Origin ================= */
+/* ================= 8. The sheet: The Sky We Share (default) / The Sky I Keep / About ================= */
 let tab = 'now';
 const grid = $('grid');
 function save(){ store.set('sky-archive-v1', items); }
@@ -493,72 +541,121 @@ function span(list){                   // "23 Nov 2026 – 07 Dec 2026", or one 
 }
 const places = list => [...new Set(list.map(it => it.place).filter(Boolean))];
 
-/* the square at bottom left is the sky I keep itself, so every capture visibly changes it */
+/* the square at bottom left is The Sky We Share merged into one, so every contribution visibly changes it */
 function renderCount(tick){
-  const n = items.length, mine = blend(items);
-  $('count').textContent = n;
-  $('thumb').style.background = mine ? skyCSS(mine) : 'transparent';
+  const n = shared.length, one = blend(shared);
+  $('count').textContent = sharedState === 'ok' ? `(${n})` : sharedState === 'error' || !sharedOn() ? '(–)' : '';
+  $('thumb').style.background = one ? skyCSS(one) : 'transparent';
   if (tick){ const b = $('count'); b.classList.remove('tick'); void b.offsetWidth; b.classList.add('tick'); }
 }
 function squares(box, list, line, rest, open){      // earliest first, three sizes, like the poster
   box.textContent = '';
   for (let i = list.length - 1; i >= 0; i--){
-    const it = list[i], b = el(open ? 'button' : 'div', {className:'sq'});
-    if (open) b.type = 'button';
+    const it = list[i], b = el('button', {className:'sq', type:'button'});
     b.style.setProperty('--s', sizeOf(it));
     b.style.background = skyCSS(it);
     const text = [where(it), it.date, when(it), '×' + sizeOf(it)].filter(Boolean).join(' · ');
     b.setAttribute('aria-label', text);
-    if (line) b.addEventListener('mouseenter', () => line.textContent = text);     // only where a square cannot be opened
-    if (open) b.addEventListener('click', () => open(i));
+    b.addEventListener('mouseenter', () => line.textContent = text);
+    b.addEventListener('focus', () => line.textContent = text);
+    b.addEventListener('click', () => open(i));
     box.appendChild(b);
   }
-  if (line){ box.onmouseleave = () => line.textContent = rest; line.textContent = rest; }
-}
-function renderKept(){
-  const n = items.length;
-  $('keptFacts').textContent = n ? [plural(n, 'sky', 'skies'), span(items)].join(' · ') : '';
-  $('empty').hidden = n > 0;
-  $('showMine').disabled = !n;
-  squares(grid, items, null, '', openView);
+  box.onmouseleave = () => line.textContent = rest; line.textContent = rest;
 }
 
-/* The sheet covers the whole screen: the album (mine or everyone's) or Origin. Leave with × or Esc. */
+/* The Sky I Keep is Ejun's own archive, and it is the same table as The Sky We Share: every sky is stored once,
+   and a sky with mine = true shows in both galleries. Visitors can only ever add mine = false (the table's policy).
+   Ejun's own captures are marked through a database function that checks a passphrase; the passphrase is typed once
+   on her own device (open the page with ?owner) and is never part of this file. No accounts, nothing for visitors. */
+const qs = new URLSearchParams(location.search);
+if (qs.get('owner') === 'off') store.set('sky-owner-key', '');
+let ownerKey = store.get('sky-owner-key', '') || '';
+const isOwner = () => !!ownerKey;
+const sameSky = it => `${it.place}|${it.date}|${it.time}`;
+const localOnly = () => {              // skies kept in this browser before the archive was shared, not yet in the table
+  const have = new Set(shared.map(sameSky));
+  return items.map(cleanSky).filter(Boolean).filter(it => !have.has(sameSky(it)));
+};
+function keptList(){
+  const mine = shared.filter(it => it.mine);
+  if (!isOwner()) return mine;
+  return [...mine, ...localOnly()].sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+function renderKept(){
+  const list = keptList(), n = list.length;
+  $('keptFacts').textContent = n ? [plural(n, 'sky', 'skies'), span(list)].join(' · ') : '';
+  $('empty').hidden = n > 0;
+  $('empty').textContent = sharedState === 'ok' ? 'No skies here yet' : sharedState === 'error' ? 'Could not be reached' : 'Reading…';
+  $('mergeKept').disabled = !n;
+  const rest = isOwner() ? localOnly() : [], movable = rest.filter(it => !it.manual);
+  $('ownerBar').hidden = !isOwner();
+  $('ownerSay').textContent = !isOwner() ? '' : rest.length ? `Owner mode · ${plural(rest.length, 'earlier sky', 'earlier skies')} only in this browser` : 'Owner mode';
+  $('moveKept').hidden = !movable.length;
+  squares(grid, list, $('keptLine'), 'My own skies, kept with this same tool', i => openView(list, i));
+}
+/* owner only: move the skies this browser kept earlier into the table, as mine, with their original time */
+$('moveKept').addEventListener('click', async () => {
+  const b = $('moveKept'), todo = localOnly().filter(it => !it.manual).reverse();
+  b.disabled = true; let done = 0;
+  for (const it of todo){
+    b.textContent = `Adding ${done + 1} / ${todo.length}…`;
+    try{ await keepSky(it, true); done++; }catch(err){ console.warn('Could not add an earlier sky:', err); break; }
+  }
+  b.disabled = false; b.textContent = 'Add them to the archive';
+  await loadShared(); renderKept();
+});
+/* ?owner in the address: ask for the passphrase once, check it with the database, remember it on this device only */
+async function ownerSetup(){
+  if (!qs.has('owner') || qs.get('owner') === 'off' || !sharedOn()) return;
+  const pass = prompt('Owner passphrase');
+  if (!pass) return;
+  try{
+    const r = await sharedApi('rpc/sky_is_owner', {method:'POST', body: JSON.stringify({pass})});
+    if (r.ok && (await r.json()) === true){ ownerKey = pass; store.set('sky-owner-key', pass); say2('Owner mode on', 4000); }
+    else say2(r.status === 404 ? 'Owner setup not found in the database' : 'Wrong passphrase', 5000);
+  }catch(err){ say2('Could not check the passphrase', 5000); }
+  if (tab === 'kept') renderKept();
+}
+
+/* The sheet covers the whole screen: the collective gallery, Ejun's own, or About. Leave with × or Esc. */
 function openSheet(t){
   tab = t;
-  $('paneKept').hidden = t !== 'kept'; $('paneShared').hidden = t !== 'shared'; $('paneOrigin').hidden = t !== 'origin';
+  $('paneKept').hidden = t !== 'kept'; $('paneShared').hidden = t !== 'shared'; $('paneAbout').hidden = t !== 'about';
   if (t === 'kept') renderKept();
   if (t === 'shared'){ renderShared(); loadShared(); }
-  clearInterval(sharedTimer);
-  if (t === 'shared') sharedTimer = setInterval(loadShared, 60*1000);       // the shared sky keeps changing while it is open
   $('archive').classList.add('open'); document.body.classList.add('archive-open');
   $('archive').querySelector('.scroll').scrollTop = 0;
 }
 function closeArchive(){
   $('archive').classList.remove('open'); document.body.classList.remove('archive-open');
-  clearInterval(sharedTimer); tab = 'now';
+  tab = 'now';
 }
-$('openOrigin').addEventListener('click', () => openSheet('origin'));
+$('openAbout').addEventListener('click', () => openSheet('about'));
 $('toShared').addEventListener('click', () => openSheet('shared'));
 $('toKept').addEventListener('click', () => openSheet('kept'));
-$('openArchive').addEventListener('click', () => openSheet('kept'));
+$('openArchive').addEventListener('click', () => openSheet('shared'));
 $('closeArchive').addEventListener('click', closeArchive);
 
-/* ---- every sky as one, large: mine, or everyone's ---- */
-let mineKind = 'kept';
-const setOf = kind => kind === 'shared' ? shared : items;
+/* ---- Merge skies: a whole collection as one sky. Its own button, never the title. ---- */
+let mineKind = 'shared';
+const setOf = kind => kind === 'shared' ? shared : keptList();
 const nameOf = kind => kind === 'shared' ? 'The sky we share' : 'The sky I keep';
+const factsOf = (kind, list) => [plural(list.length, 'sky', 'skies'), kind === 'shared' ? plural(places(list).length, 'place') : span(list)].join(' · ');
 function openMine(kind){
   const list = setOf(kind), one = blend(list); if (!one) return;
   mineKind = kind;
   $('mineSky').style.background = skyCSS(one);
   const [ink, inv] = inkOf(one); $('mine').style.setProperty('--ink', ink); $('mine').style.setProperty('--ink-inv', inv);
-  $('mineFacts').textContent = [nameOf(kind), plural(list.length, 'sky', 'skies'), kind === 'shared' ? 'last 24 hours' : span(list)].join(' · ');
+  $('mineFacts').textContent = [nameOf(kind), 'merged', factsOf(kind, list)].join(' · ');
+  $('mineSay').textContent = kind === 'shared'
+    ? 'A single sky formed from many different places, people, and moments.'
+    : 'A single sky formed from the moments I kept.';
   $('mine').classList.add('open');
 }
 function closeMine(){ $('mine').classList.remove('open'); }
-$('showMine').addEventListener('click', () => openMine('kept'));
-$('showOurs').addEventListener('click', () => openMine('shared'));
+$('mergeKept').addEventListener('click', () => openMine('kept'));
+$('mergeShared').addEventListener('click', () => openMine('shared'));
 $('mineClose').addEventListener('click', closeMine);
 $('mineSky').addEventListener('click', closeMine);
 
@@ -566,54 +663,37 @@ $('mineSky').addEventListener('click', closeMine);
 function goHome(){
   if (vi >= 0) closeView();
   closeShot(); closeMine(); closeArchive();
-  scrub = null; lastStamp = '';
-  timeEl.value = liveMinutes(); markTime(); done();
+  goLive(); done();
 }
 document.querySelectorAll('.home').forEach(b => b.addEventListener('click', goHome));
 
-/* ---- one kept sky, large ---- */
-let vi = -1;
-function openView(i){
-  if (!items.length) return closeView();
-  vi = (i + items.length) % items.length;
-  const it = items[vi];
+/* ---- one sky, large: from whichever collection it was opened in ---- */
+let vi = -1, vList = [];
+function openView(list, i){
+  if (!list.length) return closeView();
+  vList = list; vi = (i + list.length) % list.length;
+  const it = list[vi];
   $('vsky').style.background = skyCSS(it);
   const [ink, inv] = inkOf(it); $('view').style.setProperty('--ink', ink); $('view').style.setProperty('--ink-inv', inv);
   $('vCity').textContent = where(it);
-  $('vClock').textContent = it.time.slice(0,5);
+  $('vClock').textContent = (it.time || '').slice(0,5);
   $('vDay').textContent = `${it.date} · ${when(it)}`;
-  $('vIndex').textContent = `No. ${items.length - vi} / ${items.length}`;
-  markView();
+  $('vIndex').textContent = `${list === shared ? 'The sky we share' : 'The sky I keep'} · No. ${list.length - vi} / ${list.length}`;
   $('view').classList.add('open');
   drawStrip();
 }
-function markView(){
-  const it = items[vi]; if (!it) return;
-  // sharing is a choice made per sky, and only for skies kept live (not ones made with the time slider)
-  const b = $('vShare'), note = $('vShareNote');
-  b.hidden = !sharedOn() || !!it.manual; note.hidden = !sharedOn() || !it.manual;
-  note.textContent = 'Kept with the time slider. Only live skies can be shared.';
-  b.disabled = !!it.shared; b.textContent = it.shared ? 'In the sky we share' : 'Add to the sky we share';
-}
-$('vShare').addEventListener('click', async () => {
-  const it = items[vi], b = $('vShare'); if (!it || it.shared) return;
-  b.disabled = true; b.textContent = 'Adding…';
-  try{ await shareSky(it); it.shared = true; save(); }
-  catch(err){ console.warn('Could not share this sky:', err); b.disabled = false; b.textContent = 'Could not reach the shared sky. Try again'; return; }
-  if (items[vi] === it) markView();
-});
 
 /* the row of kept skies under one of them: earliest on the left, the current one larger */
-let stripSig = '';
+let stripFor = null, stripSig = '';
 function drawStrip(){
-  const box = $('vstrip'), n = items.length, sig = n + ':' + (n ? items[0].id : '');
-  if (sig !== stripSig){                       // rebuild only when the collection itself changed
-    stripSig = sig; box.textContent = '';
+  const box = $('vstrip'), n = vList.length, sig = n + ':' + (n ? (vList[0].id || vList[0].at) : '');
+  if (vList !== stripFor || sig !== stripSig){     // rebuild only when the collection itself changed
+    stripFor = vList; stripSig = sig; box.textContent = '';
     for (let i = n - 1; i >= 0; i--){
-      const it = items[i], b = el('button', {type:'button'});
+      const it = vList[i], b = el('button', {type:'button'});
       b.style.background = skyCSS(it); b.dataset.i = i;
       b.setAttribute('aria-label', `No. ${n - i}, ${where(it)}, ${it.date}`);
-      b.addEventListener('click', () => openView(i));
+      b.addEventListener('click', () => openView(vList, i));
       box.appendChild(b);
     }
   }
@@ -625,11 +705,11 @@ function drawStrip(){
 }
 /* on a phone: swipe left or right to move through the kept skies */
 let swipeX = null;
-$('view').addEventListener('touchstart', e => { swipeX = e.target.closest('#vstrip, .vtools') ? null : e.touches[0].clientX; }, {passive:true});
+$('view').addEventListener('touchstart', e => { swipeX = e.target.closest('#vstrip') ? null : e.touches[0].clientX; }, {passive:true});
 $('view').addEventListener('touchend', e => {
   if (swipeX == null || vi < 0) return;
   const dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
-  if (Math.abs(dx) > 45) openView(dx < 0 ? vi - 1 : vi + 1);   // swipe left = later
+  if (Math.abs(dx) > 45) openView(vList, dx < 0 ? vi - 1 : vi + 1);   // swipe left = later
 });
 function closeView(){ $('view').classList.remove('open'); vi = -1; }
 $('vClose').addEventListener('click', closeView);
@@ -637,56 +717,84 @@ $('vsky').addEventListener('click', closeView);              // clicking the sky
 addEventListener('keydown', e => {
   const viewing = vi >= 0, inArchive = $('archive').classList.contains('open');
   if (e.key === 'Escape'){ !$('shot').hidden ? closeShot() : $('mine').classList.contains('open') ? closeMine() : viewing ? closeView() : inArchive && closeArchive(); }
-  else if (viewing && e.key === 'ArrowLeft') openView(vi + 1);
-  else if (viewing && e.key === 'ArrowRight') openView(vi - 1);
+  else if (viewing && e.key === 'ArrowLeft') openView(vList, vi + 1);
+  else if (viewing && e.key === 'ArrowRight') openView(vList, vi - 1);
 });
 
 /* ================= 9. The sky we share =================
-   A real shared table, read and written with fetch(). Nothing is sent unless a visitor presses
-   "Add to the sky we share" on one of their own kept skies, and only this is sent: the colours, the size,
-   the city and country, and the local date and time. No name, no coordinates, no device information.
-   Until SHARED (top of this file) is filled in, this whole section stays hidden. Nothing here is ever simulated. */
+   A real shared table, read and written with fetch(). A sky is sent only when a visitor presses "Capture & Share",
+   and only this is sent: the colours, the cloud veil and cloud cover, the size, the city and country, and the
+   local date and time. No name, no coordinates, no device information. The table's policies allow reading and
+   adding only, so nobody can change or delete what someone else contributed. Nothing here is ever simulated. */
 const sharedOn = () => /^https:\/\/\S+$/.test(SHARED.url) && SHARED.key.length > 20;
 const sharedApi = (path, opt = {}) => fetch(SHARED.url.replace(/\/+$/, '') + '/rest/v1/' + path, {
   ...opt, headers: {apikey: SHARED.key, ...(SHARED.key.startsWith('sb_') ? {} : {Authorization: 'Bearer ' + SHARED.key}), 'Content-Type': 'application/json', ...(opt.headers || {})}
 });
+let weatherCols = true;                // cloud + rain columns: added by the SQL in the setup note
+const rowOf = it => ({
+  stops: it.stops, gray: it.gray, veil: it.veil != null ? it.veil : 0, size: sizeOf(it),
+  place: it.place || '', country: it.country || '', local_date: it.date || '', local_time: it.time || '', zone: it.zone || ''
+});
+const weatherOf = it => ({cloud: it.cloud != null ? it.cloud : null, rain: it.rain != null ? it.rain : null});
+async function keepSky(it, earlier){     // owner: one row, marked mine. The database checks the passphrase.
+  const sky = {...rowOf(it), ...weatherOf(it)};
+  if (earlier && it.at) sky.created_at = new Date(it.at).toISOString();
+  const r = await sharedApi('rpc/keep_sky', {method:'POST', body: JSON.stringify({pass: ownerKey, sky})});
+  if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), {status: r.status});
+}
 async function shareSky(it){
-  const r = await sharedApi('skies', {method:'POST', headers:{Prefer:'return=minimal'}, body: JSON.stringify({
-    stops: it.stops, gray: it.gray, veil: it.veil != null ? it.veil : 0, size: sizeOf(it),
-    place: it.place || '', country: it.country || '', local_date: it.date || '', local_time: it.time || '', zone: it.zone || ''
-  })});
+  if (isOwner()){
+    try{ await keepSky(it); it.mine = true; return; }
+    catch(err){
+      if (err.status !== 404) throw err;                                   // wrong passphrase, or the archive is unreachable: nothing is saved
+      items.unshift(it); save();                                           // the owner function is not installed yet: share it publicly, keep it here too
+    }
+  }
+  const send = body => sharedApi('skies', {method:'POST', headers:{Prefer:'return=minimal'}, body: JSON.stringify(body)});
+  let r = await send(weatherCols ? {...rowOf(it), ...weatherOf(it)} : rowOf(it));
+  if (!r.ok && r.status === 400 && weatherCols){ weatherCols = false; r = await send(rowOf(it)); }   // the table has no cloud/rain columns yet: send what it does have
   if (!r.ok) throw new Error('HTTP ' + r.status);
 }
-function cleanRow(r){                  // never trust what comes back: keep only rows shaped like a sky
-  const hexes = Array.isArray(r.stops) && r.stops.length >= 2 && r.stops.length <= 12 && r.stops.every(h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h));
+/* never trust what comes back: keep only things shaped like a sky. Reads both a table row and a kept sky. */
+function cleanSky(r){
+  if (!r || typeof r !== 'object') return null;
+  const hexes = Array.isArray(r.stops) && r.stops.length >= 2 && r.stops.length <= 30 && r.stops.every(h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h));
   const gray = Array.isArray(r.gray) && r.gray.length === 3 && r.gray.every(v => Number.isFinite(+v) && v >= 0 && v <= 255);
   if (!hexes || !gray) return null;
-  const txt = v => String(v == null ? '' : v).slice(0, 80);
-  return {stops: r.stops, gray: r.gray.map(Number), veil: Math.min(1, Math.max(0, +r.veil || 0)), size: SIZES.includes(+r.size) ? +r.size : .75,
-          place: txt(r.place), country: txt(r.country), date: txt(r.local_date), time: txt(r.local_time), zone: txt(r.zone), at: Date.parse(r.created_at) || 0};
+  const txt = v => String(v == null ? '' : v).slice(0, 80), num = v => Number.isFinite(+v) && v != null ? +v : null;
+  const out = {id: r.id != null ? String(r.id).slice(0, 40) : '', stops: r.stops, gray: r.gray.map(Number), size: SIZES.includes(+r.size) ? +r.size : .75,
+               place: txt(r.place), country: txt(r.country), date: txt(r.local_date != null ? r.local_date : r.date), time: txt(r.local_time != null ? r.local_time : r.time), zone: txt(r.zone).slice(0, 20),
+               manual: !!r.manual, mine: r.mine === true, at: r.created_at ? Date.parse(r.created_at) || 0 : +r.at || 0};
+  if (num(r.veil) != null) out.veil = Math.min(1, Math.max(0, +r.veil)); else if (num(r.cloud) == null) out.veil = 0;   // very old kept skies stored only cloud
+  if (num(r.cloud) != null) out.cloud = Math.min(1, Math.max(0, +r.cloud));
+  if (num(r.rain) != null) out.rain = Math.min(1, Math.max(0, +r.rain));
+  return out;
 }
-let shared = [], sharedState = 'idle', sharedRead = '', sharedTimer = 0;
+let shared = [], sharedState = 'idle', sharedBusy = false;
 async function loadShared(){
-  if (!sharedOn()) return;
-  const since = new Date(Date.now() - 24*60*60*1000).toISOString();        // the last 24 hours
+  if (!sharedOn() || sharedBusy || capBusy) return;
+  sharedBusy = true;
   try{
-    const r = await sharedApi(`skies?select=stops,gray,veil,size,place,country,local_date,local_time,zone,created_at&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=500`);
+    const r = await sharedApi('skies?select=*&order=created_at.desc&limit=500');     // the whole archive, newest first
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    shared = (await r.json()).map(cleanRow).filter(Boolean);                // newest first, like the kept skies
-    sharedState = 'ok'; sharedRead = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
-  }catch(err){ console.warn('Could not read the shared sky:', err); sharedState = 'error'; }
-  if (tab === 'shared') renderShared();
+    const rows = (await r.json()).map(cleanSky).filter(Boolean);
+    if (!capBusy){ shared = rows; sharedState = 'ok'; }
+  }catch(err){ console.warn('Could not read The Sky We Share:', err); if (sharedState !== 'ok') sharedState = 'error'; }
+  sharedBusy = false;
+  renderCount(); if (tab === 'shared') renderShared(); if (tab === 'kept') renderKept();
 }
+setInterval(() => { if (!document.hidden) loadShared(); }, 60*1000);      // other people's skies arrive while the page is open
 function renderShared(){
   const n = shared.length, empty = $('sharedEmpty');
   $('sharedFacts').textContent =
+    !sharedOn()             ? 'Not connected' :
     sharedState === 'error' ? 'Could not be reached' :
     sharedState !== 'ok'    ? 'Reading…' :
-    n ? [plural(n, 'sky', 'skies'), plural(places(shared).length, 'place'), 'last 24 hours'].join(' · ') : '';
+    n ? factsOf('shared', shared) : '';
   empty.hidden = !(sharedState === 'ok' && !n);
-  empty.textContent = 'No skies in the last 24 hours';
-  $('showOurs').disabled = !n;
-  squares($('sharedGrid'), shared, $('sharedLine'), '', null);
+  empty.textContent = 'No skies yet. Press the shutter to add the first one.';
+  $('mergeShared').disabled = !n;
+  squares($('sharedGrid'), shared, $('sharedLine'), '', i => openView(shared, i));
 }
 
 /* ================= 10. Taking something away: images made in the browser ================= */
@@ -709,12 +817,12 @@ const stamp = () => { const d = new Date(); return `${d.getFullYear()}-${two(d.g
 /* every sky as one, alone */
 async function imageOf(kind){
   const list = setOf(kind), one = blend(list); if (!one) return;
-  const W = 1600, H = 2000, {c, ctx, type} = await canvasOf(W, H);
+  const W = 2100, H = 2100, {c, ctx, type} = await canvasOf(W, H);       // a square: 105 × 20
   paintSky(ctx, one, 0, 0, W, H);
   const [ink] = inkOf({stops: one.stops.slice(-6)});
-  type(26, ink); ctx.textBaseline = 'alphabetic';
-  ctx.fillText(nameOf(kind).toUpperCase(), 70, H - 104);
-  ctx.globalAlpha = .8; ctx.fillText([plural(list.length, 'sky', 'skies'), kind === 'shared' ? 'last 24 hours' : span(list)].join(' · ').toUpperCase(), 70, H - 66); ctx.globalAlpha = 1;
+  type(28, ink); ctx.textBaseline = 'alphabetic';
+  ctx.fillText(`${nameOf(kind)} · merged`.toUpperCase(), 80, H - 118);
+  ctx.globalAlpha = .8; ctx.fillText(factsOf(kind, list).toUpperCase(), 80, H - 76); ctx.globalAlpha = 1;
   deliver(c, `${kind === 'shared' ? 'the-sky-we-share' : 'the-sky-i-keep'}-${stamp()}.png`);
 }
 /* hand the image over: start a download, and also hold it up so it can be kept by hand (long-press, right-click) */
@@ -735,9 +843,9 @@ $('shotClose').addEventListener('click', closeShot);
 $('shot').addEventListener('click', e => { if (e.target === $('shot')) closeShot(); });
 $('saveSky').addEventListener('click', () => imageOf(mineKind));
 
-/* ================= 11. Origin ================= */
+/* ================= 11. About ================= */
 $('paletteStrip').style.background = `var(--grain),linear-gradient(transparent,transparent),linear-gradient(to bottom,${PALETTE.join(',')})`;
-$('fivePlaces').textContent = FEATURED.map(c => c.name).join('  |  ');       // as on the poster: named, not a menu
+$('fivePlaces').textContent = FEATURED.slice(0, -1).map(c => c.name).join(', ') + ' and ' + FEATURED[FEATURED.length - 1].name;
 document.querySelectorAll('.oimg img').forEach(img => {                   // optional images: a missing file leaves no gap
   const drop = () => img.closest('figure').remove();
   img.addEventListener('error', drop);
@@ -747,8 +855,14 @@ document.querySelectorAll('.oimg img').forEach(img => {                   // opt
 /* ================= 12. Start ================= */
 // A place from the diary holds the screen until (and unless) the browser shares a location. It is never labelled as "current".
 setPlace(FEATURED.find(c => c.tz === browserTz) || FEATURED[2]);
-$('toShared').hidden = !sharedOn();
+cam.title = 'Capture this sky and add it to The Sky We Share, a public archive';
+pickEl.title = 'How much this moment matters: the size its square gets';
+$('openArchive').title = 'Open The Sky We Share';
+markPick();
+markTime();
 renderCount();
 requestAnimationFrame(frame);
 locate(false);
+loadShared();
+ownerSetup();
 })();
