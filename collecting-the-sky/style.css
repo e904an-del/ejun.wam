@@ -286,3 +286,22 @@ button.sq:hover,button.sq:focus-visible{transform:translateY(-3px)}
 .ownerbar{margin-top:26px}
 .ownerbar button{text-decoration:underline;text-underline-offset:3px;color:var(--sheet-ink)}
 [hidden]{display:none !important}
+
+/* snow: only while Open-Meteo reports snowfall at the selected place, and only on the live sky */
+#snow{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity 1.6s ease}
+#snow.on{opacity:1}
+
+/* where: one line. The five places, then the arrow for your own location, then a blank to search any city */
+.place{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:5px 16px}
+#results{flex-basis:100%}
+@media (max-width:760px){ .place{justify-content:flex-start} }
+.still.fly{z-index:4}
+
+/* The Sky I Keep: the poster the method comes from, then the skies that keep being added */
+.keptwrap{display:flex;align-items:flex-start;gap:clamp(18px,3vw,44px)}
+.poster{flex:none;width:calc(var(--u)*2);margin:0}
+.poster video,.oimg video{display:block;width:100%;height:auto}
+.poster figcaption{margin-top:8px;line-height:1.7}
+.poster a{color:var(--sheet-ink);text-underline-offset:3px}
+.keptside{flex:1;min-width:0}
+@media (max-width:700px){ .keptwrap{flex-direction:column} }

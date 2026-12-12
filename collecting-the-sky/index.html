@@ -7,11 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1212e">
+<link rel="stylesheet" href="style.css?v=1212h">
 </head>
 <body>
 
 <div id="sky" aria-hidden="true"></div>
+<canvas id="snow" aria-hidden="true"></canvas>
 
 <main class="frame">
   <div class="tl">
@@ -78,9 +79,14 @@
     <div class="pane" id="paneKept" hidden>
       <p class="albumhead caps"><span class="head">The sky I keep</span><span class="dim" id="keptFacts"></span><button id="mergeKept" class="act" type="button">Merge skies</button><button id="toShared" class="other" type="button">The sky we share</button></p>
       <p class="line caps dim" id="keptLine"></p>
-      <div class="field" id="grid"></div>
-      <p class="caps dim" id="empty" hidden></p>
-      <p class="acts caps"><a href="https://ejunan.com" target="_blank" rel="noopener">View original project</a></p>
+      <!-- where the method comes from, then what it keeps producing: the poster first, my skies after it -->
+      <div class="keptwrap">
+        <figure class="poster oimg"><video src="origin/poster.mp4" poster="origin/poster.jpg" muted loop playsinline preload="metadata" aria-label="Beyond the Margins of Earth, the poster, in motion"></video><figcaption class="caps dim">Beyond the Margins of Earth · 2022–2024<br><a href="https://ejunan.com" target="_blank" rel="noopener">View original project</a></figcaption></figure>
+        <div class="keptside">
+          <div class="field" id="grid"></div>
+          <p class="caps dim" id="empty" hidden></p>
+        </div>
+      </div>
       <p class="ownerbar caps dim" id="ownerBar" hidden><span id="ownerSay"></span> <button id="moveKept" type="button" hidden>Add them to the archive</button></p>
     </div>
 
@@ -109,7 +115,7 @@
         <div class="ovisual">
           <figure><div id="paletteStrip"></div><figcaption class="caps dim">My sky colors, as one 24-hour loop</figcaption></figure>
           <!-- optional images: put files with these names in an "origin" folder next to index.html and they appear here -->
-          <figure class="oimg"><img src="origin/poster.jpg" alt="Beyond the Margins of Earth, poster"><figcaption class="caps dim">The poster</figcaption></figure>
+          <figure class="oimg"><video src="origin/poster.mp4" poster="origin/poster.jpg" muted loop playsinline preload="metadata" aria-label="Beyond the Margins of Earth, the poster, in motion"></video><figcaption class="caps dim">The poster, Beyond the Margins of Earth</figcaption></figure>
           <figure class="oimg"><img src="origin/photos.jpg" alt="Sky photographs the colors were taken from"><figcaption class="caps dim">The photographs</figcaption></figure>
           <figure class="oimg"><img src="origin/process.jpg" alt="How colors were taken from the photographs"><figcaption class="caps dim">From photograph to color</figcaption></figure>
         </div>
@@ -151,6 +157,6 @@
   <img id="shotImg" alt="">
 </section>
 
-<script src="script.js?v=1212e"></script>
+<script src="script.js?v=1212h"></script>
 </body>
 </html>

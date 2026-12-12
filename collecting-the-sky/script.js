@@ -170,7 +170,7 @@ function setPlace(p){
   offMs = tzOffsetMs(p.tz); zone = p.zone || tzAbbr(p.tz); solar();
   $('city').textContent = title(p); lastStamp = '';
   $('from').textContent = FEATURED.includes(p) ? 'From my diary' : '';   // only the five places that are mine are marked
-  wx = {state:'loading', at:'', rise:'', set:'', mm:0}; wxPlace = null; wxFails = 0;
+  wx = {state:'loading', at:'', rise:'', set:'', mm:0}; wxPlace = null; wxFails = 0; liveSnow = 0;
   loadSky(); markLoc(); applyAtm();
 }
 
@@ -179,12 +179,13 @@ function setPlace(p){
      latitude, longitude     the selected place
      current=cloud_cover     total cloud cover now, 0–100 %      → veil, saturation, contrast
      current=precipitation   rain + showers + snow, mm in the last 15 min → darker, softer
+     current=snowfall, weather_code   is it snowing right now → a few slow white specks over the live sky
      hourly=cloud_cover,precipitation   today, hour by hour → the cloud cover of an hour chosen on the time slider
      daily=sunrise,sunset    today's sun times, local ISO strings → where dawn and dusk sit in the palette
      timezone=auto           answer in the place's own time zone  → the local clock (IANA name, DST-aware)
      forecast_days=1
    The response is JSON. Nothing below invents a value: if the request fails the page says so. */
-const WX_URL = p => `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=cloud_cover,precipitation&hourly=cloud_cover,precipitation&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
+const WX_URL = p => `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=cloud_cover,precipitation,snowfall,weather_code&hourly=cloud_cover,precipitation&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
 const hourOf = iso => { const m = /T(\d\d):(\d\d)/.exec(iso || ''); return m ? +m[1] + m[2]/60 : NaN; };
 let wxPlace = null, wxTimer;
 let wxFails = 0, wxLogged = false, wxLastTry = 0, wxWhy = '';
@@ -215,6 +216,10 @@ async function loadSky(){
 
     const H = data.hourly, hours = H && Array.isArray(H.time) && Array.isArray(H.cloud_cover)
       ? H.time.map((t, i) => ({h: Math.floor(hourOf(t)), cloud: H.cloud_cover[i], mm: +(H.precipitation || [])[i] || 0})).filter(x => typeof x.cloud === 'number' && x.h >= 0) : [];
+    // snowing right now? snowfall is cm in the last 15 minutes; the WMO weather code says how heavy (71/73/75 snow, 77 grains, 85/86 showers)
+    const cm = +data.current.snowfall || 0, code = +data.current.weather_code;
+    const byCode = {71:.3, 73:.6, 75:1, 77:.3, 85:.5, 86:1}[code] || 0;
+    liveSnow = Math.max(byCode, cm > 0 ? Math.min(1, .3 + cm/.5) : 0);
     liveCloud = cloud/100; liveRain = Math.min(1, mm/1.5); wxPlace = p; lastStamp = '';
     wx = {state:'live', hours, mm, at:(data.current.time || '').slice(11,16), rise:(data.daily.sunrise[0] || '').slice(11,16), set:(data.daily.sunset[0] || '').slice(11,16)};
     if (wxLogged) console.info('Open-Meteo is reachable again.');
@@ -232,7 +237,7 @@ async function loadSky(){
       wxLogged = true;
     }
     if (wxPlace === p) wx.state = 'stale';                 // keep the last real reading, marked as old
-    else { wx = {state:'none', at:'', rise:'', set:'', mm:0}; liveCloud = 0; liveRain = 0; }   // never carry another city's clouds
+    else { wx = {state:'none', at:'', rise:'', set:'', mm:0}; liveCloud = 0; liveRain = 0; liveSnow = 0; }   // never carry another city's clouds
     const wait = WX_RETRY_MIN[Math.min(wxFails, WX_RETRY_MIN.length - 1)]; wxFails++;
     wxTimer = setTimeout(loadSky, wait*60*1000);           // 1, 2, 5, 10, then every 15 minutes
   }finally{ clearTimeout(giveUp); }
@@ -260,7 +265,7 @@ $('now').addEventListener('click', goLive);
 
 /* ---- cloud cover: never set by hand. Live = the current reading. A chosen hour = that hour of today from the
         same Open-Meteo response (an earlier hour, or the forecast). No reading for it = no veil, and the page says so. ---- */
-let liveCloud = 0, liveRain = 0, atm = {known:false, pct:0, when:''};
+let liveCloud = 0, liveRain = 0, liveSnow = 0, atm = {known:false, pct:0, when:''};
 function applyAtm(){
   if (wx.state === 'loading'){ atm = {known:false, pct:0, when:''}; }
   else if (wx.state === 'none'){ cloudTarget = 0; rainTarget = 0; atm = {known:false, pct:0, when:''}; }
@@ -278,7 +283,7 @@ function markAtm(){
   const sun = wx.rise ? `Sun ${wx.rise}–${wx.set}` : '';
   const what = atm.known ? `Cloud cover ${atm.pct}%${atm.when ? ' at ' + atm.when : ' now'}` : atm.when ? `Cloud cover: ${atm.when}` : 'Cloud cover unknown';
   const detail =
-    wx.state === 'live'    ? [title(place), what, sun, wx.mm > 0 ? `Rain ${wx.mm} mm` : '', `Open-Meteo, read ${wx.at} ${zone}`].filter(Boolean).join(' · ') :
+    wx.state === 'live'    ? [title(place), what, sun, liveSnow > 0 ? 'Snowing' : wx.mm > 0 ? `Rain ${wx.mm} mm` : '', `Open-Meteo, read ${wx.at} ${zone}`].filter(Boolean).join(' · ') :
     wx.state === 'stale'   ? [title(place), `Last read ${wx.at}, not current`].join(' · ') :
     wx.state === 'loading' ? 'Reading weather…' :
                              [title(place), 'Weather unavailable' + (wxWhy ? ` (${wxWhy})` : '')].join(' · ');
@@ -387,6 +392,8 @@ function frame(t){
     document.documentElement.style.setProperty('--ink-inv', inv);
   }
 
+  drawSnow(dt);
+
   const s = stampNow(), txt = s.hm + s.day + s.manual;
   if (txt !== lastStamp){
     lastStamp = txt;
@@ -397,6 +404,40 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 setInterval(() => { offMs = tzOffsetMs(place.tz); if (sunSrc !== 'api') solar(); }, 5*60*1000);
+
+/* Snow. Not decoration: it appears only while Open-Meteo says it is snowing at the selected place, only on the
+   live sky (never on a selected time), and it is never part of a captured square. Small, slow, straight: closer
+   to the film grain drifting down than to snowflakes. Heavier snowfall = more specks, not bigger ones. */
+const snowEl = $('snow'), snowCtx = snowEl.getContext('2d');
+let flakes = [], snowW = 0, snowH = 0, snowShown = 0;
+function sizeSnow(){
+  const d = Math.min(2, devicePixelRatio || 1);
+  snowW = innerWidth; snowH = innerHeight;
+  snowEl.width = Math.round(snowW*d); snowEl.height = Math.round(snowH*d);
+  snowCtx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', sizeSnow);
+function drawSnow(dt){
+  const want = wx.state === 'live' && scrub == null && !calm.matches ? liveSnow : 0;
+  snowEl.classList.toggle('on', want > 0);
+  if (want > 0) snowShown = want;
+  else if (!flakes.length) return;
+  else if (getComputedStyle(snowEl).opacity < .02){ flakes = []; snowCtx.clearRect(0, 0, snowW, snowH); return; }   // faded out: stop drawing
+  if (!snowW) sizeSnow();
+  const n = Math.round((24 + 70*snowShown)*Math.min(1.6, snowW*snowH/1.3e6));
+  while (flakes.length < n) flakes.push({x: Math.random()*snowW, y: Math.random()*snowH, r: .6 + Math.random()*.9, v: 9 + Math.random()*16, dx: -3 + Math.random()*6, a: .35 + Math.random()*.5});
+  flakes.length = Math.min(flakes.length, n);
+  snowCtx.clearRect(0, 0, snowW, snowH);
+  snowCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#fff';
+  for (const f of flakes){
+    f.y += f.v*dt/1000; f.x += f.dx*dt/1000;
+    if (f.y > snowH + 2){ f.y = -2; f.x = Math.random()*snowW; }
+    if (f.x < -2) f.x = snowW + 2; else if (f.x > snowW + 2) f.x = -2;
+    snowCtx.globalAlpha = f.a;
+    snowCtx.beginPath(); snowCtx.arc(f.x, f.y, f.r, 0, 6.2832); snowCtx.fill();
+  }
+  snowCtx.globalAlpha = 1;
+}
 
 /* ================= 6. The collection: what a kept sky is, and how many become one ================= */
 let items = store.get('sky-archive-v1', []);      // newest first; lives only in this browser. Since the gallery became collective, only the owner's browser adds to it
@@ -516,7 +557,12 @@ async function capture(){
 }
 cam.addEventListener('click', capture);
 
-/* the captured frame shrinks into the merged square at bottom left */
+/* Once saved, the frame becomes what it now is in the archive: a square of the poster's unit at the chosen size
+   (the same square as in the gallery). It rests for a moment in the middle, then joins the merged square at bottom left. */
+function unitPx(){                        // the CSS unit --u in pixels (105 on a wide screen)
+  const probe = el('i'); probe.style.cssText = 'position:absolute;visibility:hidden;width:var(--u)';
+  document.body.appendChild(probe); const u = probe.offsetWidth || 105; probe.remove(); return u;
+}
 function lift(it, still){
   const arrive = () => { renderCount(true); if (tab === 'shared') renderShared(); if (tab === 'kept') renderKept(); };
   const a = $('thumb').getBoundingClientRect();
@@ -526,7 +572,14 @@ function lift(it, still){
     still.animate([{opacity:1},{opacity:0}], {duration:500, fill:'forwards'}).onfinish = () => { still.remove(); arrive(); };
     return;
   }
-  still.animate([{...rects().apart, boxShadow:EDGE}, {...end, boxShadow:EDGE}], {duration:800, easing:'cubic-bezier(.7,0,.2,1)', fill:'both'}).onfinish = () => { still.remove(); arrive(); };
+  const side = unitPx()*sizeOf(it);
+  const sq = {left:(innerWidth - side)/2 + 'px', top:(innerHeight - side)/2 + 'px', width: side + 'px', height: side + 'px'};
+  still.animate([
+    {...rects().apart, boxShadow:EDGE, easing:'cubic-bezier(.6,0,.2,1)'},
+    {...sq,  boxShadow:EDGE, offset:.38},                                   // the frame becomes the square
+    {...sq,  boxShadow:EDGE, offset:.68, easing:'cubic-bezier(.7,0,.2,1)'},  // held: this is the size it has in the gallery
+    {...end, boxShadow:EDGE}                                                // joins the others
+  ], {duration:1900, fill:'both'}).onfinish = () => { still.remove(); arrive(); };
 }
 
 /* ================= 8. The sheet: The Sky We Share (default) / The Sky I Keep / About ================= */
@@ -626,10 +679,11 @@ function openSheet(t){
   if (t === 'shared'){ renderShared(); loadShared(); }
   $('archive').classList.add('open'); document.body.classList.add('archive-open');
   $('archive').querySelector('.scroll').scrollTop = 0;
+  playPosters(true);                                   // the poster moves only while it is on screen
 }
 function closeArchive(){
   $('archive').classList.remove('open'); document.body.classList.remove('archive-open');
-  tab = 'now';
+  tab = 'now'; playPosters(false);
 }
 $('openAbout').addEventListener('click', () => openSheet('about'));
 $('toShared').addEventListener('click', () => openSheet('shared'));
@@ -763,7 +817,7 @@ function cleanSky(r){
   if (!hexes || !gray) return null;
   const txt = v => String(v == null ? '' : v).slice(0, 80), num = v => Number.isFinite(+v) && v != null ? +v : null;
   const out = {id: r.id != null ? String(r.id).slice(0, 40) : '', stops: r.stops, gray: r.gray.map(Number), size: SIZES.includes(+r.size) ? +r.size : .75,
-               place: txt(r.place), country: txt(r.country), date: txt(r.local_date != null ? r.local_date : r.date), time: txt(r.local_time != null ? r.local_time : r.time), zone: txt(r.zone).slice(0, 20),
+               place: txt(r.place), country: txt(r.country).split(', ').map(shortCountry).join(', '), date: txt(r.local_date != null ? r.local_date : r.date), time: txt(r.local_time != null ? r.local_time : r.time), zone: txt(r.zone).slice(0, 20),
                manual: !!r.manual, mine: r.mine === true, at: r.created_at ? Date.parse(r.created_at) || 0 : +r.at || 0};
   if (num(r.veil) != null) out.veil = Math.min(1, Math.max(0, +r.veil)); else if (num(r.cloud) == null) out.veil = 0;   // very old kept skies stored only cloud
   if (num(r.cloud) != null) out.cloud = Math.min(1, Math.max(0, +r.cloud));
@@ -846,6 +900,8 @@ $('saveSky').addEventListener('click', () => imageOf(mineKind));
 /* ================= 11. About ================= */
 $('paletteStrip').style.background = `var(--grain),linear-gradient(transparent,transparent),linear-gradient(to bottom,${PALETTE.join(',')})`;
 $('fivePlaces').textContent = FEATURED.slice(0, -1).map(c => c.name).join(', ') + ' and ' + FEATURED[FEATURED.length - 1].name;
+document.querySelectorAll('.oimg video').forEach(v => v.addEventListener('error', () => v.closest('figure').remove()));   // no poster file: no gap
+const playPosters = on => document.querySelectorAll('#archive video').forEach(v => { if (on && v.offsetParent){ const p = v.play(); if (p) p.catch(() => {}); } else v.pause(); });
 document.querySelectorAll('.oimg img').forEach(img => {                   // optional images: a missing file leaves no gap
   const drop = () => img.closest('figure').remove();
   img.addEventListener('error', drop);
@@ -856,7 +912,7 @@ document.querySelectorAll('.oimg img').forEach(img => {                   // opt
 // A place from the diary holds the screen until (and unless) the browser shares a location. It is never labelled as "current".
 setPlace(FEATURED.find(c => c.tz === browserTz) || FEATURED[2]);
 cam.title = 'Capture this sky and add it to The Sky We Share, a public archive';
-pickEl.title = 'How much this moment matters: the size its square gets';
+pickEl.title = 'How much this moment matters: the size of its square, ×0.5, ×0.75 or ×1';
 $('openArchive').title = 'Open The Sky We Share';
 markPick();
 markTime();
