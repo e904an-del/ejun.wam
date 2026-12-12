@@ -834,7 +834,7 @@ function deliver(canvas, name){
     shotUrl = URL.createObjectURL(blob);
     try{ const a = el('a', {href: shotUrl, download: name}); document.body.appendChild(a); a.click(); a.remove(); }catch(e){}
     $('shotImg').src = shotUrl; $('shotImg').alt = name;
-    $('shotNote').textContent = `${name} · If nothing downloaded, press and hold the image, or right-click it, to save it`;
+    $('shotImg').title = 'Press and hold, or right-click, to save';
     $('shot').hidden = false;
   }, 'image/png');
 }
