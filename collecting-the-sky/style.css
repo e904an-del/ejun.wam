@@ -197,7 +197,10 @@ button.sq:hover,button.sq:focus-visible{transform:translateY(-3px)}
 .ovisual{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:clamp(14px,2vw,26px);align-items:start}
 .ovisual figure{margin:0}
 .ovisual figcaption{margin-top:7px}
-#paletteStrip{width:min(100%,170px);aspect-ratio:1/4}
+/* the palette as a thin line under the sentence about it: midnight on the left, round to midnight again */
+.strip{margin:16px 0 0;max-width:46ch;font-size:clamp(11.5px,.92vw,13.5px)}
+.strip figcaption{margin-top:7px;font-size:clamp(9.5px,.78vw,11.5px)}
+#paletteStrip{width:100%;height:12px}
 .oimg img{display:block;width:100%;height:auto}
 @media (max-width:700px){ .origin{grid-template-columns:1fr} }
 
@@ -305,3 +308,8 @@ button.sq:hover,button.sq:focus-visible{transform:translateY(-3px)}
 .poster a{color:var(--sheet-ink);text-underline-offset:3px}
 .keptside{flex:1;min-width:0}
 @media (max-width:700px){ .keptwrap{flex-direction:column} }
+
+/* About, right column: the poster only, kept clear of the × */
+.ovisual{display:block;padding-right:calc(var(--pad) + 30px)}
+.ovisual figure{max-width:calc(var(--u)*3)}
+.ovisual figure + figure{margin-top:clamp(14px,2vw,26px)}

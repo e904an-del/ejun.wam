@@ -903,7 +903,7 @@ $('shot').addEventListener('click', e => { if (e.target === $('shot')) closeShot
 $('saveSky').addEventListener('click', () => imageOf(mineKind));
 
 /* ================= 11. About ================= */
-$('paletteStrip').style.background = `var(--grain),linear-gradient(transparent,transparent),linear-gradient(to bottom,${PALETTE.join(',')})`;
+$('paletteStrip').style.background = `var(--grain),linear-gradient(transparent,transparent),linear-gradient(to right,${PALETTE.join(',')})`;
 $('fivePlaces').textContent = FEATURED.slice(0, -1).map(c => c.name).join(', ') + ' and ' + FEATURED[FEATURED.length - 1].name;
 document.querySelectorAll('.oimg video').forEach(v => v.addEventListener('error', () => v.closest('figure').remove()));   // no poster file: no gap
 const playPosters = on => document.querySelectorAll('#archive video').forEach(v => { if (on && v.offsetParent){ const p = v.play(); if (p) p.catch(() => {}); } else v.pause(); });
