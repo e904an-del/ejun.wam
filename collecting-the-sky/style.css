@@ -313,3 +313,10 @@ button.sq:hover,button.sq:focus-visible{transform:translateY(-3px)}
 .ovisual{display:block;padding-right:calc(var(--pad) + 30px)}
 .ovisual figure{max-width:calc(var(--u)*3)}
 .ovisual figure + figure{margin-top:clamp(14px,2vw,26px)}
+
+/* About: the poster stands in the middle of the page and stays in view while the text scrolls beside it */
+@media (min-width:821px){
+  .origin{grid-template-columns:minmax(0,1fr) calc(var(--u)*3) minmax(0,1fr)}
+  .ovisual{display:block;align-self:start;position:sticky;top:0;padding-right:0}
+  .ovisual figure{width:100%;max-width:none}
+}

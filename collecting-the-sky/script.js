@@ -694,6 +694,12 @@ $('toShared').addEventListener('click', () => openSheet('shared'));
 $('toKept').addEventListener('click', () => openSheet('kept'));
 $('openArchive').addEventListener('click', () => openSheet('shared'));
 $('closeArchive').addEventListener('click', closeArchive);
+/* the sheet also closes when its empty paper is clicked: anywhere that is not a sky, a word, a picture or a control */
+$('archive').addEventListener('click', e => {
+  if (e.target.closest('button, a, input, video, img, figure, p, h2, .sq, .otext, .albumhead')) return;
+  if (String(getSelection && getSelection()) !== '') return;               // finishing a text selection is not a click to leave
+  closeArchive();
+});
 
 /* ---- Merge skies: a whole collection as one sky. Its own button, never the title. ---- */
 let mineKind = 'shared';
