@@ -516,7 +516,7 @@ pickEl.querySelectorAll('button').forEach(b => b.addEventListener('click', () =>
 function restNote(){
   return !sharedOn()   ? 'Archive not connected'
        : scrub != null ? 'Live to capture'
-       :                 'Capture to share';
+       :                 'How much does this moment matter?';     // the question the three squares answer
 }
 function markCam(){
   cam.classList.toggle('off', scrub != null || !sharedOn());
@@ -563,7 +563,7 @@ async function capture(){
   }
   store.set('sky-last', key);
   shared.unshift(it); if (sharedState !== 'ok') sharedState = 'ok';         // shown at once (it.mine was set by shareSky); the next read confirms it
-  say2('Sky captured');
+  say2('Added to The Sky We Share');                                      // said only once the archive has it
   lift(it, still);
 }
 cam.addEventListener('click', capture);
