@@ -467,20 +467,27 @@ function tone(it){
   return toLab('#' + mix.map(v => Math.min(255, Math.max(0, v)).toString(16).padStart(2,'0')).join(''));
 }
 
-/* Many skies → one sky. This is deliberately not an average: averaging dawn, noon and night gives mud.
-   Each kept sky gives one band of its own colour. Bands are ordered dark (top) to light (bottom), the way a sky
-   is, and a band's height is its size (×0.5, ×0.75, ×1). Neighbouring bands melt into each other in OKLab.
+/* Many skies → one sky. This is deliberately not an average of everything: averaging dawn, noon and night gives mud.
+   Each sky gives one band of its own colour, and a band's height is its size (×0.5, ×0.75, ×1).
+   Bands are laid in the order of the day they were captured in: local time, midnight at the top, through morning,
+   noon and evening, to midnight again at the bottom. Neighbours are therefore neighbours in the palette too, so the
+   merged sky stays clean however many people add to it: one day, made of everyone's moments.
    The result is written as plain evenly spaced stops, the same shape as any other sky here. */
 const BLEND_N = 25;
+const dayHour = it => { const m = /^(\d{1,2}):(\d{2})/.exec(it.time || ''); return m ? +m[1] + m[2]/60 : 12; };
 function blend(list){
   if (!list.length) return null;
-  const bands = list.map(it => ({lab: tone(it), w: sizeOf(it)})).sort((a, b) => a.lab[0] - b.lab[0]);
+  const bands = list.map(it => ({lab: tone(it), w: sizeOf(it), h: dayHour(it)})).sort((a, b) => a.h - b.h || a.lab[0] - b.lab[0]);
   const total = bands.reduce((s, b) => s + b.w, 0);
   let acc = 0;
-  const pts = bands.map(b => { const p = (acc + b.w/2)/total; acc += b.w; return [p, b.lab]; });
-  const stops = [];
+  const pts = bands.map(b => { const p = (acc + b.w/2)/total; acc += b.w; return [p, b.lab, b.w]; });
+  const stops = [], reach = 1/(BLEND_N - 1);
   for (let i = 0; i < BLEND_N; i++){
     const t = i/(BLEND_N - 1);
+    // more bands than stops: each stop gathers the bands around it (by size), so none is skipped
+    let sum = [0, 0, 0], wsum = 0;
+    if (pts.length > BLEND_N) for (const [p, lab, w] of pts){ const k = 1 - Math.abs(p - t)/reach; if (k > 0){ wsum += k*w; sum = sum.map((v, n) => v + lab[n]*k*w); } }
+    if (wsum > 0){ stops.push(toHex(sum.map(v => v/wsum))); continue; }
     let j = 0; while (j < pts.length - 1 && t > pts[j+1][0]) j++;
     const [p0, a] = pts[j], [p1, b] = pts[Math.min(j + 1, pts.length - 1)];
     const k = p1 > p0 ? Math.min(1, Math.max(0, (t - p0)/(p1 - p0))) : 0;
@@ -690,6 +697,8 @@ function closeArchive(){
   tab = 'now'; playPosters(false);
 }
 $('openAbout').addEventListener('click', () => openSheet('about'));
+const KEPT_ON = false;                 // The Sky I Keep (the owner's own tab). Off: the site has one gallery, The Sky We Share
+$('toKept').hidden = !KEPT_ON;
 $('toShared').addEventListener('click', () => openSheet('shared'));
 $('toKept').addEventListener('click', () => openSheet('kept'));
 $('openArchive').addEventListener('click', () => openSheet('shared'));
@@ -713,7 +722,7 @@ function openMine(kind){
   const [ink, inv] = inkOf(one); $('mine').style.setProperty('--ink', ink); $('mine').style.setProperty('--ink-inv', inv);
   $('mineFacts').textContent = [nameOf(kind), 'merged', factsOf(kind, list)].join(' · ');
   $('mineSay').textContent = kind === 'shared'
-    ? 'A single sky formed from many different places, people, and moments.'
+    ? 'A single sky formed from many different places, people, and moments, in the order of one day.'
     : 'A single sky formed from the moments I kept.';
   $('mine').classList.add('open');
 }
@@ -742,7 +751,7 @@ function openView(list, i){
   $('vCity').textContent = where(it);
   $('vClock').textContent = (it.time || '').slice(0,5);
   $('vDay').textContent = `${it.date} · ${when(it)}`;
-  $('vIndex').textContent = `${list === shared ? 'The sky we share' : 'The sky I keep'} · No. ${list.length - vi} / ${list.length}`;
+  $('vIndex').textContent = `No. ${list.length - vi} / ${list.length}`;
   $('view').classList.add('open');
   drawStrip();
 }
