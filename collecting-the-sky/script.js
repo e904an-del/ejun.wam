@@ -294,7 +294,6 @@ function markAtm(){
                              [title(place), 'Weather unavailable' + (wxWhy ? ` (${wxWhy})` : '')].join(' · ');
   $('cloudLine').title = wx.state === 'live' ? `${what} · Open-Meteo` : detail;
   $('cloudLine').setAttribute('aria-label', $('cloudLine').title);
-  $('wxDetail').textContent = detail;
   // on the main screen, words appear only when the reading cannot be trusted
   $('wxNote').textContent = wx.state === 'stale' ? 'Weather not current' : wx.state === 'none' ? 'Weather unavailable' : '';
 }

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1212k">
+<link rel="stylesheet" href="style.css?v=1215a">
 </head>
 <body>
 
@@ -79,14 +79,9 @@
     <div class="pane" id="paneKept" hidden>
       <p class="albumhead caps"><span class="head">The sky I keep</span><span class="dim" id="keptFacts"></span><button id="mergeKept" class="act" type="button">Merge skies</button><button id="toShared" class="other" type="button">The sky we share</button></p>
       <p class="line caps dim" id="keptLine"></p>
-      <!-- where the method comes from, then what it keeps producing: the poster first, my skies after it -->
-      <div class="keptwrap">
-        <figure class="poster oimg"><video src="origin/poster.mp4" poster="origin/poster.jpg" muted loop playsinline preload="metadata" aria-label="Beyond the Margins of Earth, the poster, in motion"></video><figcaption class="caps dim">Beyond the Margins of Earth · 2022–2024<br><a href="https://ejunan.com/Beyond-the-margin-of-earth" target="_blank" rel="noopener">View original project</a></figcaption></figure>
-        <div class="keptside">
-          <div class="field" id="grid"></div>
-          <p class="caps dim" id="empty" hidden></p>
-        </div>
-      </div>
+      <div class="field" id="grid"></div>
+      <p class="caps dim" id="empty" hidden></p>
+      <p class="acts caps"><a href="https://ejunan.com/Beyond-the-margin-of-earth" target="_blank" rel="noopener">View original project</a></p>
       <p class="ownerbar caps dim" id="ownerBar" hidden><span id="ownerSay"></span> <button id="moveKept" type="button" hidden>Add them to the archive</button></p>
     </div>
 
@@ -111,7 +106,6 @@
 
           <p class="caps dim sub">Data</p>
           <p class="say small">Cloud cover, precipitation, sunrise and sunset: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0), read again every ten minutes. City search: Open-Meteo Geocoding. Current location: your browser, named by BigDataCloud. The Sky We Share is stored with Supabase: each capture keeps its colors, size, city, local date and time, and cloud cover. No names, no coordinates.</p>
-          <p class="caps dim" id="wxDetail"></p>
         </div>
         <div class="ovisual">
           <!-- optional images: put files with these names in an "origin" folder next to index.html and they appear here -->
@@ -157,6 +151,6 @@
   <img id="shotImg" alt="">
 </section>
 
-<script src="script.js?v=1212k"></script>
+<script src="script.js?v=1215a"></script>
 </body>
 </html>
