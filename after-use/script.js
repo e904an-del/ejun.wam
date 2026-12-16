@@ -371,16 +371,13 @@ function recordJson(e) {
 //     within.zip          movement.webm (presence: the silent mirror picture with the white marks), further_within.zip
 //       further_within.zip    voice.webm (the voice)
 // Depth here is a form, not a lock: a ZIP protects nothing. The package stays on this computer.
-// Three layers, one inside the other: the visual at the surface, the movement video within, the voice further within.
-// Every archive holds one folder named after itself, so opening a layer always gives a folder (never a loose file beside
-// the archive), and each file exists exactly once in the whole package.
+// One ZIP, opened once. The layers are folders inside each other: the visual at the surface, the movement video within,
+// the voice further within. (Zips inside zips were left behind after opening, and every further click made another copy.)
 async function packageOf(e) {
-  const outer = [{ name: `${e.id}/visual.png`, blob: await visualPng(e, { mode: e.hasVoice ? "B" : "A" }) }, { name: `${e.id}/record.json`, blob: new Blob([JSON.stringify(recordJson(e), null, 1)], { type: "application/json" }) }];
-  const voice = e.audio ? await zipOf([{ name: `further_within/voice.${extOf(e.audio)}`, blob: e.audio }]) : null, inner = [];
-  if (e.video) inner.push({ name: `within/movement.${extOf(e.video)}`, blob: e.video });
-  if (voice) inner.push({ name: "within/further_within.zip", blob: voice });
-  if (inner.length) outer.push({ name: `${e.id}/within.zip`, blob: await zipOf(inner) });
-  return zipOf(outer);
+  const files = [{ name: `${e.id}/visual.png`, blob: await visualPng(e, { mode: e.hasVoice ? "B" : "A" }) }, { name: `${e.id}/record.json`, blob: new Blob([JSON.stringify(recordJson(e), null, 1)], { type: "application/json" }) }];
+  if (e.video) files.push({ name: `${e.id}/within/movement.${extOf(e.video)}`, blob: e.video });
+  if (e.audio) files.push({ name: `${e.id}/within/further_within/voice.${extOf(e.audio)}`, blob: e.audio });
+  return zipOf(files);
 }
 function download(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.download = name; a.href = u; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
 const viewOpts = e => ({ mode: e.hasVoice ? state.view : "A", fade: state.fade });
