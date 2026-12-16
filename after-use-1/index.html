@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<!--
+  AFTER USE — What Remains of a Moment?   (Study 03)
+  Single file, no build step.
+
+  RUN LOCALLY (the webcam and the printer need localhost)
+    1. Keep index.html and bridge.js in one folder. In that folder:   node bridge.js
+    2. Open http://localhost:8787 in Chrome.
+    3. Internet is needed once for MediaPipe (hand tracking) and the font.
+
+  STRUCTURE
+    1 constants + encoding rules     5 webcam hand tracking
+    2 translate(): moment → record   6 demonstrations (simulations)
+    3 drawRecord(): demo on screen   7 main loop (BEFORE / LIVE / AFTER)
+    4 session + mouse input          8 controls, archive, export
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After Use: What Remains of a Moment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <header class="bar">
+    <h1>After Use</h1>
+    <span>What remains of a moment, and what is lost when it becomes a record?</span>
+  </header>
+
+  <div class="stage">
+    <div class="platewrap"><div class="sidehead"><b>Live moment</b></div><canvas id="plate" aria-label="Live moment: the movement happening now, fading as it goes"></canvas></div>
+    <div class="paperwrap">
+      <div class="paperhead"><span><b>Record</b> · <span id="paperMode">Virtual printer</span></span><span id="paperLen">0.0 cm</span></div>
+      <div class="paperscroll" id="paperScroll" aria-label="Paper as it leaves the printer"><div id="roll"></div><div id="head"></div><div id="headLabel">Print head</div></div>
+    </div>
+  </div>
+  <div class="msg" id="msg" aria-live="polite">Off. Press Start.</div>
+
+  <section class="controls">
+    <div class="group">
+      <div class="row"><button class="primary big" id="sysStart" aria-pressed="false">Start</button><button class="big" id="sysStop" disabled>Stop</button><button class="big" id="resetAll">Reset</button></div>
+      <div class="stat"><b id="sysState">OFF</b></div>
+    </div>
+    <div class="group">
+      <h2>Input</h2>
+      <div class="seg"><button id="inMouse" aria-pressed="true">Mouse</button><button id="inBody" aria-pressed="false">Camera: body</button><button id="inPose" aria-pressed="false">Camera: pose</button><button id="inHand" aria-pressed="false">Camera: hand</button></div>
+      <div id="camBlock" hidden>
+        <div class="row" hidden><button id="camStart">Start camera</button><button id="camStop" disabled>Stop camera</button></div>
+        <div class="note" style="margin-bottom:4px">The camera turns on with START and off with STOP.</div>
+        <div class="stat">Camera <b id="camStatus">Off</b> · Tracking <b id="trkStatus">—</b></div>
+        <div class="note" id="camNote" style="margin:4px 0"></div>
+        <div class="row" id="bodyRow" style="margin-bottom:6px"><button id="relearn">Relearn empty space</button><label class="stat" for="bodyThr">Difference from</label><input class="num" id="bodyThr" type="number" min="5" max="120" step="1" value="26"></div>
+        <div class="cam off" id="cam"><video id="video" playsinline muted></video><canvas id="camOverlay" width="128" height="96"></canvas></div>
+      </div>
+    </div>
+    <div class="group">
+      <h2>Visual grammar</h2>
+      <div class="gkey"><b>·</b><span>Entry: the first recorded point</span><b>/ \</b><span>Move: position changing over time; the trace leans the way the movement goes</span><b>|</b><span>Pause: position holds while time continues</span></div>
+      <div class="note">On the record, across is position and down is time. Each form is read off the recorded data.</div>
+    </div>
+    <div class="group">
+      <h2>Record rendering</h2>
+      <div class="seg"><button id="modeA" aria-pressed="false">A Line notation</button><button id="modeB" aria-pressed="true">B Accumulated notation</button></div>
+      <div class="seg" id="accSeg"><button data-acc="textured" aria-pressed="false">Sharp hatching</button><button data-acc="round" aria-pressed="false">Rounded strokes</button><button data-acc="rounddots" aria-pressed="false">Rounded + dots</button><button data-acc="surface" aria-pressed="true">Accumulated surface</button></div>
+      <div class="row"><label class="stat" for="ppSpeed">Paper time scale</label><input class="num" id="ppSpeed" type="number" min="0.5" max="20" step="0.1"><span class="stat">mm of paper per second</span></div>
+      <div class="note">After Stop, changing the mode or the time scale draws the same recording again. Recorded times never change.</div>
+    </div>
+    <div class="group">
+      <h2>Keep</h2>
+      <div class="row"><button id="rollPng">Download paper (PNG)</button><button id="rollJson">Export record (JSON)</button></div>
+      <div class="row"><input id="loc" type="text" maxlength="48" placeholder="Place (optional, printed small)" aria-label="Place name or coordinates, printed small at the start of the paper" style="width:240px"></div>
+    </div>
+  </section>
+
+  <section class="archive" id="cmpWrap" hidden>
+    <h2>One session, the same recorded data: where it happened, and what remains of it in each rendering</h2>
+    <div class="cmp"><figure><figcaption>The movement in space <button id="cmpSaveS">Save PNG</button></figcaption><div class="cmpscroll"><canvas id="cmpS" style="background:#000"></canvas></div></figure>
+      <figure><figcaption>A · Line notation <button id="cmpSaveA">Save PNG</button></figcaption><div class="cmpscroll"><canvas id="cmpA"></canvas></div></figure>
+      <figure><figcaption>B1 · Sharp hatching <button id="cmpSaveB">Save PNG</button></figcaption><div class="cmpscroll"><canvas id="cmpB"></canvas></div></figure>
+      <figure><figcaption>B2 · Rounded micro-strokes <button id="cmpSaveC">Save PNG</button></figcaption><div class="cmpscroll"><canvas id="cmpC"></canvas></div></figure>
+      <figure><figcaption>B3 · Rounded + dot accumulation <button id="cmpSaveD">Save PNG</button></figcaption><div class="cmpscroll"><canvas id="cmpD"></canvas></div></figure>
+      <figure><figcaption>B4 · Accumulated surface, original <button id="cmpSaveE">Save PNG</button></figcaption><div class="cmpscroll"><canvas id="cmpE"></canvas></div></figure>
+      <figure><figcaption>B4 · Accumulated surface, grammar V2 <button id="cmpSaveF">Save PNG</button></figcaption><div class="cmpscroll"><canvas id="cmpF"></canvas></div></figure></div>
+  </section>
+
+  <details class="tools" id="g2Panel">
+    <summary>Grammar experiments</summary>
+    <section class="controls">
+    <div class="group">
+      <h2>Grammar (accumulated surface)</h2>
+      <div class="seg"><button id="gramV1" aria-pressed="false">Original</button><button id="gramV2" aria-pressed="true">V2</button></div>
+      <div class="note">The marks are the same. V2 changes what decides them. Switching redraws the same recording.</div>
+    </div>
+    <div class="group">
+      <h2>Speed sets</h2>
+      <div class="seg" id="g2Speed"><button data-g2speed="balance">Balance</button><button data-g2speed="scale">Scale</button><button data-g2speed="weight">Weight</button><button data-g2speed="density">Density</button><button data-g2speed="off">Nothing</button></div>
+      <div class="note">Speed is how far the tracked point travels, in frame heights per second. It is not how much the picture changes.</div>
+    </div>
+    <div class="group">
+      <h2>A pause leaves</h2>
+      <div class="seg" id="g2Pause"><button data-g2pause="residual">Residual dots</button><button data-g2pause="space">Nothing</button><button data-g2pause="mass">A widening mass</button><button data-g2pause="v1">Original ring</button></div>
+      <div class="note">Time keeps its pace in every case: the length of the quiet stretch is the duration.</div>
+    </div>
+    <div class="group">
+      <h2>Rules</h2>
+      <div class="chk"><label><input type="checkbox" id="g2dir"> Marks and raster follow the direction of movement</label><label><input type="checkbox" id="g2multi"> Separate regions leave separate traces</label><label><input type="checkbox" id="g2reach"> Position uses the whole width (camera: body; applies while recording)</label><label><input type="checkbox" id="g2fullTime"> A long pause is never shortened</label><label><input type="checkbox" id="g2emptyTime"> Paper advances while nobody is there (up to 60 s)</label></div>
+    </div>
+    <div class="group">
+      <h2>Generated tests</h2>
+      <div class="seg"><button data-gtest="speed">Slow / fast</button><button data-gtest="pause">Short / long pause</button><button data-gtest="dir">Directions</button><button data-gtest="multi">One / two regions</button></div>
+      <div class="note">Generated input, not a recording. All columns are drawn from the same data.</div>
+    </div>
+    </section>
+    <div class="cmp" id="gtWrap" hidden><figure><figcaption id="gtCapA">Original</figcaption><div class="cmpscroll"><canvas id="gtA"></canvas></div></figure>
+      <figure><figcaption id="gtCapB">V2</figcaption><div class="cmpscroll"><canvas id="gtB"></canvas></div></figure>
+      <figure><figcaption id="gtCapC">V2</figcaption><div class="cmpscroll"><canvas id="gtC"></canvas></div></figure></div>
+  </details>
+
+  <details class="tools">
+    <summary>Settings and tools</summary>
+    <section class="controls">
+    <div class="group">
+      <h2>Recording rules</h2>
+      <div class="note">Across = position, down = time. Entry is a point, movement a trace, a pause a vertical segment. How the trace is rendered (A or B) is chosen above and does not change what is recorded.</div>
+      <div class="enc" style="margin-top:6px">
+        <label for="ppLine">Trace weight</label><span><input class="num" id="ppLine" type="number" min="1" max="20" step="1"> dots</span><span></span>
+        <label for="thPause">Counts as a pause from</label><span><input class="num" id="thPause" type="number" min="100" max="5000" step="50"> ms</span><span></span>
+      </div>
+      <div class="enc" style="margin-top:6px">
+        <label for="ppDots">Paper: printable width</label><span><input class="num" id="ppDots" type="number" min="200" max="832" step="8"> dots</span><span></span>
+        <label for="ppLeave">Gone after</label><span><input class="num" id="ppLeave" type="number" min="200" max="10000" step="100"> ms undetected</span><span></span>
+        <label for="ppMaxP">Compress a pause after</label><span><input class="num" id="ppMaxP" type="number" min="2" max="120" step="1"> s</span><span></span>
+        <label for="ppVmm">Virtual printer speed</label><span><input class="num" id="ppVmm" type="number" min="1" max="300" step="1"> mm per second</span><span></span>
+        <label for="ppRoll">Paper roll length</label><span><input class="num" id="ppRoll" type="number" min="1" max="200" step="1"> m</span><span></span>
+      </div>
+      <div class="row"><button id="encReset">Default rules</button></div>
+    </div>
+    <div class="group">
+      <h2>Printer</h2>
+      <div class="row"><input id="prUrl" type="text" value="http://localhost:8787" aria-label="Address of the print bridge" style="width:180px"><button id="prConnect">Connect printer</button></div>
+      <div class="row"><button id="prTest">Test virtual print</button><button id="prArm" aria-pressed="false" disabled>Arm live print</button><button id="prStop">Emergency stop</button></div>
+      <div class="row"><button id="prReprint" disabled>Reprint current record</button><button id="longPng" disabled>Record as long PNG</button></div>
+      <div class="stat" style="max-width:420px">Status <b id="prStatus">No bridge. Paper is simulated on screen only.</b></div>
+      <div class="stat" style="max-width:420px">Queue <b id="prQueue">0 waiting</b></div>
+      <div class="stat" style="max-width:420px">Paper <b id="prPaper">—</b> <button id="newRoll" style="min-height:24px;padding:2px 8px;margin-left:6px">New roll loaded</button></div>
+    </div>
+    <div class="group">
+      <h2>Short demo (30 s)</h2>
+      <div class="row"><button id="begin">Begin demo</button><button id="fresh" disabled>Clear plate</button></div>
+    </div>
+    <div class="group">
+      <h2>Three tests (your own input)</h2>
+      <div class="seg"><button data-test="01 PASSING" aria-pressed="false">01 Passing</button><button data-test="02 PAUSING" aria-pressed="false">02 Pausing</button><button data-test="03 RETURNING" aria-pressed="false">03 Returning</button></div>
+      <div class="note" id="testNote">Pick a test, press Begin and perform it. The record and its print carry the test name.</div>
+      <h2 style="margin-top:6px">Simulations (generated, 6× speed, labelled)</h2>
+      <div class="row"><button data-demo="passing">Sim passing</button><button data-demo="pausing">Sim pausing</button><button data-demo="returning">Sim returning</button></div>
+    </div>
+    <div class="group">
+      <h2>Record</h2>
+      <div class="row"><button id="savePng" disabled>Save PNG</button><button id="exportJson" disabled>Export JSON</button></div>
+    </div>
+    </section>
+
+  <section class="archive">
+    <h2>Demo records</h2>
+    <p class="empty" id="empty">No record yet. The first one appears here when its moment is over.</p>
+    <div class="plates" id="plates"></div>
+    <div class="row"><button id="clear" hidden>Reset: delete all records</button></div>
+  </section>
+
+  <section class="archive">
+    <h2>How the three forms arise, and two cases that have no form</h2>
+    <div class="gram" id="gram"></div>
+  </section>
+
+  <details>
+    <summary>The recording rules in full</summary>
+    <div class="rules">
+      <p><b>Two axes</b>Across is the tracked horizontal position. Down is time. Screen, virtual printer, physical printer and exports all draw this same projection from the same samples.</p>
+      <p><b>What differs between the views</b>Only the time scale and what happens afterwards. Live screen: 8 seconds fill the height, then fade. Finished demo on screen: its whole duration fills the height. Paper: a fixed number of millimetres per second, and it stays.</p>
+      <p><b>Entry, move, pause</b>The first point; the trace; the trace running straight down. Speed is slope. A turn is a bend. No letters, no symbols.</p>
+      <p><b>The one exception to scale</b>A pause longer than the set limit stops feeding paper. The break is drawn (two bars, a gap in the trace) and the true duration is written there. Nowhere else is time compressed.</p>
+      <p><b>Absence</b>When no one is detected nothing is drawn and no paper moves. Each entry carries its clock time.</p>
+      <p><b>Words on paper</b>Date and time, place if given, clock time at each entry, duration at each exit and at a compressed pause. Nothing else.</p>
+      <p><b>Not drawn</b>Vertical position in the camera frame and the width of the body are recorded in the data but have no form on paper.</p>
+    </div>
+  </details>
+  </details>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
