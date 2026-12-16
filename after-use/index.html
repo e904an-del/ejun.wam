@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After Use</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="top">
+  <div></div>
+  <div class="right">
+    <button id="indexB" aria-pressed="false" hidden>My diary</button>
+    <details id="settings">
+      <summary aria-label="Settings" title="Settings"><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M1 4h13M1 11h13"/><circle cx="5" cy="4" r="1.6" fill="#FAFAF8"/><circle cx="10" cy="11" r="1.6" fill="#FAFAF8"/></svg></summary>
+      <div class="set">
+        <div>
+          <h2>Mode</h2>
+          <button id="kindP" aria-pressed="true">Personal</button><button id="kindL" aria-pressed="false">Public</button>
+        </div>
+        <div>
+          <h2>Keep</h2>
+          <label class="chk" id="consentRow" hidden><input type="checkbox" id="consent"> <span>This person agreed to their picture and voice being kept</span></label>
+          <label class="chk"><input type="checkbox" id="keepV" checked> <span>Video with the motion marks, silent</span></label>
+          <label class="chk"><input type="checkbox" id="keepA" checked> <span>Voice</span></label>
+        </div>
+        <div>
+          <h2>Printer</h2>
+          <input type="text" id="prUrl" value="http://localhost:8787" aria-label="Bridge address">
+          <button id="prConnect">Connect</button><button id="prArm" aria-pressed="false" disabled>Print while recording</button><button id="prOne" disabled>Print this record</button><button id="prTest" disabled>Test print</button><button id="prStop" disabled>Stop printing</button>
+          <div class="stat" id="prSt"></div>
+        </div>
+        <div>
+          <h2>Record</h2>
+          <button id="del" disabled>Delete this record</button><button id="sim" hidden>Add a generated test record</button>
+        </div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="left">
+    <div class="day ph p-open" id="day"></div>
+    <div class="qs ph p-open" id="qs"></div>
+    <div class="say ph p-rec">Speak, move, or simply be.</div>
+    <div class="note ph p-rec" id="ind"><i></i><span id="indT"></span></div>
+    <button class="act ph p-open p-rec" id="rec" aria-pressed="false"><span id="recL">Begin</span></button>
+    <div class="note ph p-open" id="will"></div>
+    <div id="msg" role="status"></div>
+    <div class="index ph p-index" id="list"></div>
+  </div>
+  <div class="sheet ph p-reveal p-view" id="sheet"></div>
+  <div class="bar ph p-reveal p-view">
+    <div class="note" id="avail" role="timer"></div>
+    <div class="pair"><button class="act" id="expRecord">Download record</button><button class="act" id="expVisual">Download image</button></div>
+    <button class="act second" id="again">Record again →</button>
+    <button class="act second" id="closeV">Close</button>
+  </div>
+</div>
+<div class="cam off" id="cam" aria-hidden="true"><video id="video" playsinline muted></video><canvas id="ov" width="80" height="60"></canvas></div>
+<div hidden><span id="sheetTitle"></span><span id="dow"></span><span id="timer"></span><span id="dateL"></span><span id="since"></span><span id="empty"></span><span id="camSt"></span><span id="micSt"></span><span id="mvSt"></span><span id="vcSt"></span><i id="lvl"></i><span id="keepSt"></span><span id="kindNote"></span><span id="keepNote"></span><span id="count"></span></div>
+
+<script src="script.js"></script>
+</body>
+</html>
