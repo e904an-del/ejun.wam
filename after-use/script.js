@@ -105,7 +105,9 @@ function closeInputs() {
 const keep = { v: null, p: null, a: null, vParts: [], pParts: [], aParts: [], cv: document.createElement("canvas"), cc: null };
 keep.cv.width = 640; keep.cv.height = 480; keep.cc = keep.cv.getContext("2d");
 const pickType = list => (window.MediaRecorder && list.find(t => MediaRecorder.isTypeSupported(t))) || "";
-function recorder(tracks, types, parts) { const type = pickType(types); try { const r = new MediaRecorder(new MediaStream(tracks), type ? { mimeType: type } : {}); r.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); }; r.start(1000); return r; } catch (_) { return null; } }
+// On iPhone, iPad and Safari the Files app and QuickTime cannot open WebM, so there MP4 is asked for first.
+const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || ((navigator.vendor || "").includes("Apple") && !/Chrome|CriOS|Edg/.test(navigator.userAgent));
+function recorder(tracks, types, parts) { if (APPLE) types = [...types.filter(t => t.includes("mp4")), ...types.filter(t => !t.includes("mp4"))]; const type = pickType(types); try { const r = new MediaRecorder(new MediaStream(tracks), type ? { mimeType: type } : {}); r.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); }; r.start(1000); return r; } catch (_) { return null; } }
 function startKeeping(wantV, wantA) {
   Object.assign(keep, { v: null, p: null, a: null, vParts: [], pParts: [], aParts: [] }); if (!window.MediaRecorder) return;
   const vt = cam.stream && cam.stream.getVideoTracks()[0], at = mic.stream && mic.stream.getAudioTracks()[0];
@@ -374,7 +376,7 @@ function recordJson(e) {
 // One ZIP, opened once. The layers are folders inside each other: the visual at the surface, the movement video within,
 // the voice further within. (Zips inside zips were left behind after opening, and every further click made another copy.)
 async function packageOf(e) {
-  const files = [{ name: `${e.id}/visual.png`, blob: await visualPng(e, { mode: e.hasVoice ? "B" : "A" }) }, { name: `${e.id}/record.json`, blob: new Blob([JSON.stringify(recordJson(e), null, 1)], { type: "application/json" }) }];
+  const files = [{ name: `${e.id}/visual.png`, blob: await visualPng(e, { mode: e.hasVoice ? "B" : "A" }) }];
   if (e.video) files.push({ name: `${e.id}/within/movement.${extOf(e.video)}`, blob: e.video });
   if (e.audio) files.push({ name: `${e.id}/within/further_within/voice.${extOf(e.audio)}`, blob: e.audio });
   return zipOf(files);
